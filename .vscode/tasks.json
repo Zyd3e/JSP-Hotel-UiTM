@@ -1,0 +1,13 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Book2Me: Start Java server (JDK 21)",
+			"type": "shell",
+			"command": "$env:JAVA_HOME='C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.7.6-hotspot'; $env:PATH='C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.7.6-hotspot\\bin;C:\\Users\\spark\\AppData\\Local\\Temp\\apache-maven-3.9.9\\bin;' + $env:PATH; & 'C:\\Users\\spark\\AppData\\Local\\Temp\\apache-maven-3.9.9\\bin\\mvn.cmd' exec:java '-Dexec.mainClass=com.book2me.HotelServer'; exit $LASTEXITCODE",
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}
