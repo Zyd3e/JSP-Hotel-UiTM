@@ -783,6 +783,16 @@
 
   const adminCell = (value, className = '') => `<td class="py-3 px-4 ${className}">${escapeHtml(value)}</td>`;
 
+  function adminBookingIsReadOnly(booking) {
+    const status = booking.displayStatus || booking.bookStatus;
+    const endDate = booking.checkOutDate || booking.bookDate;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return booking.bookStatus === 'cancelled'
+      || ['cancelled', 'completed', 'timed_out'].includes(status)
+      || (Boolean(endDate) && endDate < today);
+  }
+
   function renderAdminTables() {
     const {
       bookings, payments, invoices, schedules, staff, leaves, attendance
@@ -802,13 +812,16 @@
 
     renderRows('admin-booking-list', 'admin-bookings-empty', bookings.map((booking) => {
       const id = escapeHtml(booking.bookID);
+      const actions = adminBookingIsReadOnly(booking)
+        ? '<span class="text-xs text-slate-400">-</span>'
+        : `<span data-booking-actions="${id}" class="inline-flex items-center gap-2"><button type="button" data-action="edit-booking" data-booking-id="${id}" class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded text-xs font-medium hover:bg-slate-200 cursor-pointer">Edit</button><button type="button" data-action="request-cancel-booking" data-booking-id="${id}" title="Cancel booking" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-xs font-medium cursor-pointer transition">Cancel</button></span>`;
       return `<tr class="border-b border-slate-50 text-slate-600 hover:bg-slate-50/50" data-searchable data-booking-row="${id}">
         ${adminCell(booking.bookID, 'font-mono text-xs font-bold text-indigo-600')}
         <td class="py-3 px-4"><div class="font-bold text-slate-800">${escapeHtml(booking.customerName)}</div><div class="text-[10px] text-slate-400">${escapeHtml(booking.customerEmail)}</div><div class="text-[10px] text-slate-400">${escapeHtml(booking.customerPhone)}</div></td>
         <td class="py-3 px-4"><div class="text-xs font-bold text-slate-800">${escapeHtml(booking.bookType)}</div><div class="text-[10px] text-slate-400">${escapeHtml(booking.itemName)} (${escapeHtml(booking.itemId)})</div><div class="text-[10px] text-slate-400">${escapeHtml(displayDate(booking.bookDate))}${booking.checkOutDate ? ` - ${escapeHtml(displayDate(booking.checkOutDate))}` : ''}</div></td>
         ${adminCell(`RM ${Number(booking.rate || 0).toFixed(2)}`, 'text-right font-mono text-xs font-bold')}
         <td class="py-3 px-4 text-center">${bookingStatusBadge(booking.displayStatus || booking.bookStatus)}</td>
-        <td class="py-3 px-4 text-right"><span data-booking-actions="${id}" class="inline-flex items-center gap-2"><button type="button" data-action="edit-booking" data-booking-id="${id}" class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded text-xs font-medium hover:bg-slate-200 cursor-pointer">Edit</button><button type="button" data-action="request-cancel-booking" data-booking-id="${id}" title="Cancel booking" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-xs font-medium cursor-pointer transition">Cancel</button></span></td>
+        <td class="py-3 px-4 text-right">${actions}</td>
       </tr>`;
     }).join(''));
 
@@ -954,6 +967,13 @@
     const staffId = button.dataset.staffId || button.closest('[data-staff-row]')?.dataset.staffRow;
     const leaveId = button.dataset.leaveId || button.closest('[data-leave-id]')?.dataset.leaveId;
     const attendanceId = button.dataset.attendanceId || button.closest('[data-attendance-row]')?.dataset.attendanceRow;
+    const targetBookingId = button.closest('[data-booking-edit]')?.dataset.bookingEdit || bookingId;
+    const targetBooking = adminData.bookings.find((item) => String(item.bookID) === String(targetBookingId));
+    if (['request-cancel-booking', 'confirm-cancel-booking', 'edit-booking', 'save-booking-dates'].includes(action)
+        && targetBooking && adminBookingIsReadOnly(targetBooking)) {
+      renderAdminTables();
+      return true;
+    }
 
     if (action === 'close-selfie-lightbox') {
       document.getElementById('admin-selfie-lightbox')?.classList.add('hidden');

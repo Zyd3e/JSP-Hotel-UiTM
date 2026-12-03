@@ -297,6 +297,8 @@ final class ApiHandler implements HttpHandler {
         if (blank(start) || blank(end)) throw new HttpError(400, "Both bookDate and checkOutDate are required");
         Map<String, Object> b = db.find("bookings", "bookID", id);
         if (b == null) throw new HttpError(404, "Booking not found");
+        if ("cancelled".equals(b.get("bookStatus")))
+            throw new HttpError(409, "Cannot modify a cancelled booking");
         String oldEnd = text(b, "checkOutDate"); if (blank(oldEnd)) oldEnd = text(b, "bookDate");
         if (oldEnd.compareTo(LocalDate.now().toString()) < 0) throw new HttpError(400, "Cannot modify dates of a past booking");
         String type = text(b, "bookType");
