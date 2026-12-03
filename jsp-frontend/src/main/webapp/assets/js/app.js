@@ -736,6 +736,8 @@
       pending: 'bg-amber-100 text-amber-700',
       pending_payment: 'bg-amber-100 text-amber-700',
       rejected: 'bg-rose-50 text-rose-700',
+      refunded: 'bg-sky-50 text-sky-700',
+      forfeited: 'bg-rose-50 text-rose-700',
       cancelled: 'bg-slate-100 text-slate-600',
       absent: 'bg-rose-50 text-rose-700'
     };
@@ -1096,6 +1098,8 @@
       verified: ['bg-emerald-50 text-emerald-700', 'Confirmed'],
       pending_payment: ['bg-amber-50 text-amber-700', 'Pending Payment'],
       cancelled: ['bg-red-50 text-red-700', 'Cancelled / Timeout'],
+      refunded: ['bg-sky-50 text-sky-700', 'Refunded'],
+      forfeited: ['bg-rose-50 text-rose-700', 'No Refund'],
       pending: ['bg-amber-50 text-amber-700', 'Pending']
     };
     const [classes, label] = styles[status] || ['bg-slate-100 text-slate-600', String(status || 'Unknown').replace('_', ' ')];
@@ -1114,13 +1118,17 @@
       verified: 'Successful',
       rejected: 'Unsuccessful',
       timeout: 'Timeout',
-      cancelled: 'Cancelled'
+      cancelled: 'Cancelled',
+      refunded: 'Refunded',
+      forfeited: 'No Refund'
     };
     const styles = {
       verified: 'bg-emerald-50 text-emerald-700',
       rejected: 'bg-rose-50 text-rose-700',
       timeout: 'bg-amber-50 text-amber-700',
-      cancelled: 'bg-slate-100 text-slate-600'
+      cancelled: 'bg-slate-100 text-slate-600',
+      refunded: 'bg-sky-50 text-sky-700',
+      forfeited: 'bg-rose-50 text-rose-700'
     };
     return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${styles[status] || 'bg-amber-50 text-amber-700'}">${labels[status] || 'Pending'}</span>`;
   }
@@ -1181,6 +1189,12 @@
   function customerIsPast(booking) {
     const end = booking.checkOutDate || booking.bookDate;
     return Boolean(end) && end < new Date().toISOString().slice(0, 10);
+  }
+
+  function customerCanCancel(booking) {
+    if (booking.bookStatus === 'cancelled' || !booking.bookDate) return false;
+    const checkIn = new Date(`${booking.bookDate}T${booking.checkInTime || '00:00'}`);
+    return !Number.isNaN(checkIn.getTime()) && checkIn > new Date();
   }
 
   function setCustomerNotice(text, kind = 'success') {
@@ -1355,25 +1369,29 @@
       });
     }
 
-    const historyRows = document.getElementById('booking-history-rows');
-    const historyEmpty = document.getElementById('booking-history-empty');
-    if (historyRows && historyEmpty) {
-      historyRows.innerHTML = '';
-      historyEmpty.hidden = customerBookings.length > 0;
-      customerBookings.forEach((booking) => {
-        const row = customerTemplate('booking-history-row-template');
-        if (!row) return;
-        fillCustomerFields(row, {
-          bookID: booking.bookID,
+    const pastList = document.getElementById('past-bookings-list');
+    const pastEmpty = document.getElementById('past-bookings-empty');
+    const past = customerBookings.filter((booking) => booking.bookStatus === 'cancelled' || customerIsPast(booking));
+    if (pastList && pastEmpty) {
+      pastList.innerHTML = '';
+      pastEmpty.hidden = past.length > 0;
+      past.forEach((booking) => {
+        const card = customerTemplate('past-booking-template');
+        if (!card) return;
+        card.dataset.bookingId = booking.bookID;
+        fillCustomerFields(card, {
+          bookID: `[${booking.bookID}]`,
           itemName: booking.itemName,
           dates: bookingDates(booking),
           rate: `RM ${booking.rate}`
         });
-        const statusCell = row.querySelector('[data-field="status"]');
-        if (statusCell) statusCell.innerHTML = customerHistoryBookingStatus(booking);
-        const view = row.querySelector('[data-action="view-booking"]');
+        const status = card.querySelector('[data-field="status"]');
+        if (status && (booking.bookStatus === 'cancelled' || booking.bookStatus === 'pending_payment')) {
+          status.outerHTML = customerHistoryBookingStatus(booking).replace('<span ', '<span data-field="status" ');
+        }
+        const view = card.querySelector('[data-action="view-booking"]');
         if (view) view.dataset.bookingId = booking.bookID;
-        historyRows.appendChild(row);
+        pastList.appendChild(card);
       });
     }
     const profileBookings = document.getElementById('profile-booking-history-list');
@@ -1383,11 +1401,6 @@
   }
 
   function renderCustomerPayments() {
-    const empty = document.getElementById('history-payment-empty');
-    const list = document.getElementById('history-payment-list');
-    if (empty) empty.hidden = customerPayments.length > 0;
-    const table = `<table class="w-full text-left text-xs"><thead><tr class="border-b border-slate-200 text-slate-400 uppercase tracking-widest font-bold"><th class="py-2.5 px-4">Pay ID</th><th class="py-2.5 px-4">Submitted</th><th class="py-2.5 px-4">Method</th><th class="py-2.5 px-4 text-center">Status</th><th class="py-2.5 px-4 text-center">Action</th></tr></thead><tbody>${customerPayments.map((payment) => `<tr data-action="open-payment-detail" data-payment-id="${escapeHtml(payment.paymentID)}" class="border-b border-slate-50 text-slate-600 cursor-pointer"><td class="py-2.5 px-4 font-mono font-bold">${escapeHtml(payment.paymentID)}</td><td class="py-2.5 px-4">${escapeHtml(displayDate(payment.paymentDate))}</td><td class="py-2.5 px-4 font-semibold">${escapeHtml(payment.paymentMethod)}</td><td class="py-2.5 px-4 text-center">${customerPaymentStatus(payment.paymentStatus)}</td><td class="py-2.5 px-4 text-center"><button type="button" class="px-2 py-1 bg-slate-100 text-slate-700 font-bold rounded-lg text-[10px]">View</button></td></tr>`).join('')}</tbody></table>`;
-    if (list) list.innerHTML = customerPayments.length ? table : '';
     const historyList = document.getElementById('payment-history-list');
     const historyEmpty = document.getElementById('payment-history-empty');
     if (historyEmpty) historyEmpty.hidden = customerPayments.length > 0;
@@ -1695,9 +1708,13 @@
     const status = document.getElementById('detail-booking-status');
     if (status) status.innerHTML = customerStatus(booking.bookStatus);
     const operation = document.querySelector('#booking-detail-modal [data-action="proceed-payment"]');
+    const cancel = document.querySelector('#booking-detail-modal [data-action="cancel-customer-booking"]');
     const noOperations = document.querySelector('#booking-detail-modal [data-field="no-operations"]');
-    if (operation) { operation.dataset.bookingId = booking.bookID; operation.hidden = booking.bookStatus !== 'pending_payment'; }
-    if (noOperations) noOperations.hidden = booking.bookStatus === 'pending_payment';
+    const canPay = booking.bookStatus === 'pending_payment';
+    const canCancel = customerCanCancel(booking);
+    if (operation) { operation.dataset.bookingId = booking.bookID; operation.hidden = !canPay; }
+    if (cancel) { cancel.dataset.bookingId = booking.bookID; cancel.hidden = !canCancel; }
+    if (noOperations) noOperations.hidden = canPay || canCancel;
     document.getElementById('booking-detail-modal').hidden = false;
   }
 
@@ -1722,6 +1739,15 @@
     if (status) {
       status.innerHTML = customerPaymentStatus(payment.paymentStatus);
       status.className = '';
+    }
+    const refundDetails = document.getElementById('detail-payment-refund');
+    const refundInfo = document.getElementById('detail-payment-refund-info');
+    if (refundDetails && refundInfo) {
+      const hasCancellation = ['refunded', 'forfeited'].includes(payment.paymentStatus);
+      refundDetails.hidden = !hasCancellation;
+      refundInfo.textContent = payment.paymentStatus === 'refunded'
+        ? `RM ${Number(payment.refundAmount || 0).toFixed(2)} recorded on ${displayDate(payment.refundDate)}`
+        : `RM 0.00; cancelled on ${displayDate(payment.cancellationDate)}`;
     }
     const description = document.getElementById('detail-payment-description');
     if (description) {
@@ -1762,6 +1788,54 @@
       panel.hidden = panel.dataset.profileView !== view;
     });
   }
+
+  async function cancelCustomerBooking(bookingId, button) {
+    const booking = customerBookings.find((item) => String(item.bookID) === String(bookingId));
+    if (!bookingId || !booking || !profile?.custID) {
+      setCustomerNotice('Unable to identify this booking or customer account. Reload your bookings and try again.', 'error');
+      return;
+    }
+    const confirmed = window.confirm(
+      'Cancel this booking? Cancellations at least 24 hours before check-in are eligible for a full refund. Cancellations within 24 hours are non-refundable.'
+    );
+    if (!confirmed) return;
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Cancelling...';
+    }
+    try {
+      const result = await request(`/api/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ custID: profile.custID })
+      });
+      document.getElementById('booking-detail-modal').hidden = true;
+      await initializeCustomerPortal();
+      if (!result.paymentCaptured) {
+        setCustomerNotice('Booking cancelled. No payment was captured, so no refund was due.');
+      } else if (result.refundRecorded) {
+        setCustomerNotice(`Booking cancelled. A full refund of RM ${Number(result.refundAmount).toFixed(2)} has been recorded.`);
+      } else {
+        setCustomerNotice('Booking cancelled. No refund is due because cancellation was within 24 hours of check-in.');
+      }
+    } catch (error) {
+      document.getElementById('booking-detail-modal').hidden = true;
+      setCustomerNotice(error.message || 'Unable to cancel this booking.', 'error');
+    } finally {
+      if (button?.isConnected) {
+        button.disabled = false;
+        button.textContent = 'Cancel Booking';
+      }
+    }
+  }
+
+  document.getElementById('booking-detail-modal')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="cancel-customer-booking"]');
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancelCustomerBooking(button.dataset.bookingId, button);
+  });
 
   function handleCustomerAction(action, element) {
     if (!action || !element) return false;

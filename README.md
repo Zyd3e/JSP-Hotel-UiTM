@@ -26,6 +26,8 @@ Open `http://localhost:8080` and log in with username `root` and the password fr
 
 For an existing database, back it up and import `hotel_inventory_migration.sql` once to add the 40 room IDs and four halls supplied for this project. The migration keeps the room and hall IDs, remaps their types/names, and removes only the explicitly identified demo booking `B002` for the old H01 venue. On a fresh database, the backend seeds the same room and hall catalog automatically.
 
+For an existing database that already has `java_schema_additions.sql` applied, the backend adds the refund audit fields and refunded/forfeited payment statuses on startup. The configured database account therefore needs permission to alter the `payments` table. If it does not, back up the database and run `refund_policy_migration.sql` once using a database administrator account.
+
 Set `db.host=localhost`, `db.port=3306`, `db.name=uitm_hotel_db`, `db.username=root`, and `db.password` to that same password in `src/main/resources/application.properties`. Keep `db.allowPublicKeyRetrieval=true` for this local Docker setup; only enable it for a trusted local database connection. The container exposes its ports only on this computer and keeps database data in a Docker volume.
 
 Stop the containers with `docker compose down`. This preserves database data. To permanently erase the database volume as well, use `docker compose down -v`.
@@ -39,9 +41,11 @@ mysql -u root -p < uitm_hotel.sql
 mysql -u root -p < java_schema_additions.sql
 ```
 
-`uitm_hotel.sql` is the original schema. The additions script adds the columns and entities needed for fields represented in the Flask JSON data but absent from that SQL schema. On first startup, the Java application seeds demonstration records when the corresponding tables are empty. For existing databases, back up your data, then apply `hotel_inventory_migration.sql` once to migrate the rooms and halls to the supplied inventory.
+`uitm_hotel.sql` is the original schema. The additions script adds the columns and entities needed for fields represented in the Flask JSON data but absent from that SQL schema, including the refund audit fields. On first startup, the Java application seeds demonstration records when the corresponding tables are empty. For existing databases, back up your data, then apply `hotel_inventory_migration.sql` once to migrate the rooms and halls to the supplied inventory.
 
 The original schema drops and recreates its tables. Run it only when setting up a fresh database or after backing up any existing data. The additions script is intended to run once after the original schema.
+
+The checkout in this project is simulated and is not connected to a payment provider. Eligible cancellations record the full refund amount and date in the payment history; actually sending money back requires a provider integration.
 
 Edit `src/main/resources/application.properties` to set the MySQL host, port, database name, username, password, and HTTP server host/port. The defaults listen on port `5000`.
 

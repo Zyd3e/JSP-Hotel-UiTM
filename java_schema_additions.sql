@@ -21,6 +21,12 @@ ALTER TABLE `leaves`
 ALTER TABLE `attendance`
   ADD COLUMN `selfie` LONGTEXT NULL;
 
+ALTER TABLE `payments`
+  MODIFY COLUMN `paymentStatus` ENUM('pending', 'verified', 'rejected', 'refunded', 'forfeited') NOT NULL DEFAULT 'pending',
+  ADD COLUMN `cancellationDate` DATE NULL,
+  ADD COLUMN `refundDate` DATE NULL,
+  ADD COLUMN `refundAmount` DECIMAL(10,2) NULL;
+
 CREATE TABLE IF NOT EXISTS `invoices` (
   `invoiceID` VARCHAR(10) NOT NULL,
   `invoiceDate` DATE NOT NULL,

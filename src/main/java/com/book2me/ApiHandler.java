@@ -77,6 +77,8 @@ final class ApiHandler implements HttpHandler {
             String id = parts[3];
             if (method.equals("GET") && parts[2].equals("bookings") && parts[3].equals("customer")) return customerBookings(parts[4]);
             if (method.equals("GET") && parts[2].equals("payments") && parts[3].equals("customer")) return customerPayments(parts[4]);
+            if (method.equals("POST") && parts[2].equals("bookings") && parts[4].equals("cancel"))
+                return cancelCustomerBooking(id, in);
             if (method.equals("GET") && parts[2].equals("attendance") && parts[3].equals("staff"))
                 return filterReverse("attendance", "staffID", parts[4]);
             if (method.equals("GET") && parts[2].equals("leave") && parts[3].equals("staff"))
@@ -224,6 +226,20 @@ final class ApiHandler implements HttpHandler {
         return message("Booking status updated");
     }
 
+    private Object cancelCustomerBooking(String id, Map<String, Object> in) {
+        String customerId = text(in, "custID");
+        if (blank(customerId)) throw new HttpError(400, "Customer ID is required");
+        Map<String, Object> result = db.cancelCustomerBooking(id, customerId,
+                LocalDateTime.now(ZoneId.of("Asia/Kuala_Lumpur")));
+        String outcome = text(result, "outcome");
+        if ("not_found".equals(outcome)) throw new HttpError(404, "Booking not found");
+        if ("forbidden".equals(outcome)) throw new HttpError(403, "This booking does not belong to your account");
+        if ("already_cancelled".equals(outcome)) throw new HttpError(409, "This booking has already been cancelled");
+        if ("past".equals(outcome)) throw new HttpError(400, "Cannot cancel a booking after its check-in time");
+        result.put("message", "Booking cancelled");
+        return ok(result);
+    }
+
     private Object bookingDate(String id, Map<String, Object> in) {
         String start = text(in, "bookDate"), end = text(in, "checkOutDate");
         if (blank(start) || blank(end)) throw new HttpError(400, "Both bookDate and checkOutDate are required");
@@ -248,11 +264,15 @@ final class ApiHandler implements HttpHandler {
     private Object createPayment(Map<String, Object> in) {
         String bookId = text(in, "bookID"), method = text(in, "paymentMethod");
         if (blank(bookId) || blank(method)) throw new HttpError(400, "Booking ID and payment method are required");
+        Map<String, Object> booking = db.find("bookings", "bookID", bookId);
+        if (booking == null) throw new HttpError(404, "Booking not found");
+        if (!"pending_payment".equals(booking.get("bookStatus")))
+            throw new HttpError(409, "This booking is not awaiting payment");
         List<Map<String, Object>> payments = db.all("payments");
         for (Map<String, Object> p : payments) if (Objects.equals(p.get("bookID"), bookId) && !"rejected".equals(p.get("paymentStatus")))
             throw new HttpError(400, "A valid payment record is already in progress for this booking");
-        Map<String, Object> booking = db.find("bookings", "bookID", bookId);
-        if (booking != null) { booking.put("bookStatus", "verified"); db.save("bookings", booking, "bookID"); }
+        booking.put("bookStatus", "verified");
+        db.save("bookings", booking, "bookID");
         Map<String, Object> payment = JsonStore.map("paymentID", next("P", payments), "bookID", bookId,
                 "paymentDate", LocalDate.now().toString(), "paymentStatus", "verified", "paymentMethod", method);
         db.add("payments", payment, "paymentID");
@@ -301,8 +321,12 @@ final class ApiHandler implements HttpHandler {
         if (!Arrays.asList("verified", "rejected").contains(status)) throw new HttpError(400, "Status must be verified or rejected");
         Map<String, Object> p = db.find("payments", "paymentID", id);
         if (p == null) throw new HttpError(404, "Payment record not found");
-        p.put("paymentStatus", status); db.save("payments", p, "paymentID");
+        if (Arrays.asList("refunded", "forfeited").contains(p.get("paymentStatus")))
+            throw new HttpError(409, "A cancelled booking payment cannot be changed");
         Map<String, Object> b = db.find("bookings", "bookID", text(p, "bookID"));
+        if (b != null && "cancelled".equals(b.get("bookStatus")))
+            throw new HttpError(409, "A cancelled booking payment cannot be changed");
+        p.put("paymentStatus", status); db.save("payments", p, "paymentID");
         if (b != null) { b.put("bookStatus", "verified".equals(status) ? "verified" : "pending_payment"); db.save("bookings", b, "bookID"); }
         return message("Payment decision evaluated: " + status);
     }

@@ -92,7 +92,7 @@ CREATE TABLE `payments` (
   `paymentID` VARCHAR(10) NOT NULL,
   `bookID` VARCHAR(10) NOT NULL,
   `paymentDate` DATE NOT NULL,
-  `paymentStatus` ENUM('pending', 'verified', 'rejected') NOT NULL DEFAULT 'pending',
+  `paymentStatus` ENUM('pending', 'verified', 'rejected', 'refunded', 'forfeited') NOT NULL DEFAULT 'pending',
   `paymentMethod` VARCHAR(100) NOT NULL,
   PRIMARY KEY (`paymentID`),
   CONSTRAINT `fk_payment_booking` FOREIGN KEY (`bookID`) REFERENCES `bookings` (`bookID`) ON DELETE CASCADE
