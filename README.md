@@ -26,7 +26,9 @@ Open `http://localhost:8080` and log in with username `root` and the password fr
 
 For an existing database, back it up and import `hotel_inventory_migration.sql` once to add the 40 room IDs and four halls supplied for this project. The migration keeps the room and hall IDs, remaps their types/names, and removes only the explicitly identified demo booking `B002` for the old H01 venue. On a fresh database, the backend seeds the same room and hall catalog automatically.
 
-For an existing database that already has `java_schema_additions.sql` applied, the backend adds the refund audit fields and refunded/forfeited payment statuses on startup. The configured database account therefore needs permission to alter the `payments` table. If it does not, back up the database and run `refund_policy_migration.sql` once using a database administrator account.
+For an existing database that already has `java_schema_additions.sql` applied, the backend adds the refund audit fields and refunded/forfeited payment statuses, plus a booking cancellation reason used to distinguish customer cancellations, admin cancellations, and payment timeouts. The configured database account therefore needs permission to alter the `payments` and `bookings` tables. If it does not, back up the database and run `refund_policy_migration.sql` once using a database administrator account.
+
+Expired five-minute payment holds are retained as timed-out bookings in customer history and the admin booking list. Completed stays, customer cancellations, admin cancellations, refunds, no-refund cancellations, and timeouts are shown as separate booking statuses.
 
 Set `db.host=localhost`, `db.port=3306`, `db.name=uitm_hotel_db`, `db.username=root`, and `db.password` to that same password in `src/main/resources/application.properties`. Keep `db.allowPublicKeyRetrieval=true` for this local Docker setup; only enable it for a trusted local database connection. The container exposes its ports only on this computer and keeps database data in a Docker volume.
 

@@ -5,3 +5,6 @@ ALTER TABLE `payments`
   ADD COLUMN `cancellationDate` DATE NULL,
   ADD COLUMN `refundDate` DATE NULL,
   ADD COLUMN `refundAmount` DECIMAL(10,2) NULL;
+
+ALTER TABLE `bookings`
+  ADD COLUMN `cancellationReason` VARCHAR(24) NULL;

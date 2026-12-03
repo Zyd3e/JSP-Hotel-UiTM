@@ -745,6 +745,42 @@
     return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${styles[normalized] || 'bg-slate-100 text-slate-600'}">${escapeHtml(normalized.replaceAll('_', ' '))}</span>`;
   }
 
+  function bookingStatusBadge(status) {
+    const labels = {
+      pending_payment: 'Pending Payment',
+      verified: 'Confirmed',
+      paid: 'Confirmed',
+      confirmed: 'Confirmed',
+      completed: 'Completed',
+      cancelled: 'Cancelled',
+      cancelled_refunded: 'Cancelled - Refunded',
+      cancelled_no_refund: 'Cancelled - No Refund',
+      cancelled_unpaid: 'Cancelled - Unpaid',
+      cancelled_customer: 'Cancelled by Customer',
+      cancelled_admin: 'Cancelled by Admin',
+      cancelled_legacy: 'Cancelled - Reason Unknown',
+      timed_out: 'Payment Timed Out'
+    };
+    const styles = {
+      pending_payment: 'bg-amber-50 text-amber-700',
+      verified: 'bg-emerald-50 text-emerald-700',
+      paid: 'bg-emerald-50 text-emerald-700',
+      confirmed: 'bg-emerald-50 text-emerald-700',
+      completed: 'bg-slate-100 text-slate-600',
+      cancelled: 'bg-slate-100 text-slate-600',
+      cancelled_refunded: 'bg-sky-50 text-sky-700',
+      cancelled_no_refund: 'bg-rose-50 text-rose-700',
+      cancelled_unpaid: 'bg-slate-100 text-slate-600',
+      cancelled_customer: 'bg-rose-50 text-rose-700',
+      cancelled_admin: 'bg-rose-50 text-rose-700',
+      cancelled_legacy: 'bg-slate-100 text-slate-600',
+      timed_out: 'bg-amber-50 text-amber-700'
+    };
+    const normalized = String(status || 'unknown');
+    const label = labels[normalized] || normalized.replaceAll('_', ' ');
+    return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-extrabold ${styles[normalized] || 'bg-slate-100 text-slate-600'}">${escapeHtml(label)}</span>`;
+  }
+
   const adminCell = (value, className = '') => `<td class="py-3 px-4 ${className}">${escapeHtml(value)}</td>`;
 
   function renderAdminTables() {
@@ -771,7 +807,7 @@
         <td class="py-3 px-4"><div class="font-bold text-slate-800">${escapeHtml(booking.customerName)}</div><div class="text-[10px] text-slate-400">${escapeHtml(booking.customerEmail)}</div><div class="text-[10px] text-slate-400">${escapeHtml(booking.customerPhone)}</div></td>
         <td class="py-3 px-4"><div class="text-xs font-bold text-slate-800">${escapeHtml(booking.bookType)}</div><div class="text-[10px] text-slate-400">${escapeHtml(booking.itemName)} (${escapeHtml(booking.itemId)})</div><div class="text-[10px] text-slate-400">${escapeHtml(displayDate(booking.bookDate))}${booking.checkOutDate ? ` - ${escapeHtml(displayDate(booking.checkOutDate))}` : ''}</div></td>
         ${adminCell(`RM ${Number(booking.rate || 0).toFixed(2)}`, 'text-right font-mono text-xs font-bold')}
-        <td class="py-3 px-4 text-center">${adminStatus(booking.bookStatus)}</td>
+        <td class="py-3 px-4 text-center">${bookingStatusBadge(booking.displayStatus || booking.bookStatus)}</td>
         <td class="py-3 px-4 text-right"><span data-booking-actions="${id}" class="inline-flex items-center gap-2"><button type="button" data-action="edit-booking" data-booking-id="${id}" class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded text-xs font-medium hover:bg-slate-200 cursor-pointer">Edit</button><button type="button" data-action="request-cancel-booking" data-booking-id="${id}" title="Cancel booking" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-xs font-medium cursor-pointer transition">Cancel</button></span></td>
       </tr>`;
     }).join(''));
@@ -1094,23 +1130,11 @@
   }
 
   function customerStatus(status) {
-    const styles = {
-      verified: ['bg-emerald-50 text-emerald-700', 'Confirmed'],
-      pending_payment: ['bg-amber-50 text-amber-700', 'Pending Payment'],
-      cancelled: ['bg-red-50 text-red-700', 'Cancelled / Timeout'],
-      refunded: ['bg-sky-50 text-sky-700', 'Refunded'],
-      forfeited: ['bg-rose-50 text-rose-700', 'No Refund'],
-      pending: ['bg-amber-50 text-amber-700', 'Pending']
-    };
-    const [classes, label] = styles[status] || ['bg-slate-100 text-slate-600', String(status || 'Unknown').replace('_', ' ')];
-    return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${classes}">${escapeHtml(label)}</span>`;
+    return bookingStatusBadge(status);
   }
 
   function customerHistoryBookingStatus(booking) {
-    if (booking.bookStatus === 'cancelled') return customerStatus('cancelled');
-    if (booking.bookStatus === 'pending_payment') return customerStatus('pending_payment');
-    if (customerIsPast(booking)) return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600">Past Booking</span>';
-    return customerStatus(booking.bookStatus);
+    return customerStatus(booking.displayStatus || booking.bookStatus);
   }
 
   function customerPaymentStatus(status) {
@@ -1355,7 +1379,7 @@
           rate: `RM ${booking.rate}`
         });
         const status = card.querySelector('[data-field="status"]');
-        if (status) status.outerHTML = customerStatus(booking.bookStatus).replace('<span ', '<span data-field="status" ');
+        if (status) status.outerHTML = customerStatus(booking.displayStatus || booking.bookStatus).replace('<span ', '<span data-field="status" ');
         const hold = card.querySelector('[data-field="hold-timer"]');
         if (customerHoldActive && customerSelectedBooking?.bookID === booking.bookID && hold) {
           hold.hidden = false;
@@ -1386,7 +1410,7 @@
           rate: `RM ${booking.rate}`
         });
         const status = card.querySelector('[data-field="status"]');
-        if (status && (booking.bookStatus === 'cancelled' || booking.bookStatus === 'pending_payment')) {
+        if (status) {
           status.outerHTML = customerHistoryBookingStatus(booking).replace('<span ', '<span data-field="status" ');
         }
         const view = card.querySelector('[data-action="view-booking"]');
@@ -1663,7 +1687,7 @@
             await request(`/api/bookings/${encodeURIComponent(customerSelectedBooking.bookID)}/status`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'cancelled' })
+              body: JSON.stringify({ status: 'cancelled', cancellationReason: 'timeout' })
             });
             await initializeCustomerPortal();
           } catch (error) {
@@ -1706,7 +1730,7 @@
       if (node) node.textContent = value ?? '';
     });
     const status = document.getElementById('detail-booking-status');
-    if (status) status.innerHTML = customerStatus(booking.bookStatus);
+    if (status) status.innerHTML = customerStatus(booking.displayStatus || booking.bookStatus);
     const operation = document.querySelector('#booking-detail-modal [data-action="proceed-payment"]');
     const cancel = document.querySelector('#booking-detail-modal [data-action="cancel-customer-booking"]');
     const noOperations = document.querySelector('#booking-detail-modal [data-field="no-operations"]');

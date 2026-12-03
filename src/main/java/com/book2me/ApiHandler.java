@@ -199,7 +199,7 @@ final class ApiHandler implements HttpHandler {
     private Object customerBookings(String cust) {
         List<Map<String, Object>> found = new ArrayList<>();
         for (Map<String, Object> b : db.all("bookings")) if (Objects.equals(b.get("custID"), cust)) found.add(b);
-        return ok(reversed(found));
+        return ok(withBookingDisplayStatuses(found));
     }
 
     private List<Map<String, Object>> joinBookings() {
@@ -211,7 +211,49 @@ final class ApiHandler implements HttpHandler {
             copy.put("customerEmail", c == null ? "" : c.get("custEmail"));
             copy.put("customerPhone", c == null ? "" : c.get("custPhone")); result.add(copy);
         }
-        return reversed(result);
+        return withBookingDisplayStatuses(result);
+    }
+
+    private List<Map<String, Object>> withBookingDisplayStatuses(List<Map<String, Object>> bookings) {
+        Map<String, List<String>> paymentStatuses = new HashMap<>();
+        for (Map<String, Object> payment : db.all("payments")) {
+            paymentStatuses.computeIfAbsent(text(payment, "bookID"), ignored -> new ArrayList<>())
+                    .add(text(payment, "paymentStatus"));
+        }
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"));
+        for (Map<String, Object> booking : bookings) {
+            booking.put("displayStatus", bookingDisplayStatus(booking,
+                    paymentStatuses.getOrDefault(text(booking, "bookID"), Collections.emptyList()), today));
+        }
+        return reversed(bookings);
+    }
+
+    static String bookingDisplayStatus(Map<String, Object> booking, List<String> paymentStatuses, LocalDate today) {
+        String status = text(booking, "bookStatus");
+        String cancellationReason = text(booking, "cancellationReason");
+        if ("cancelled".equals(status) || "timed_out".equals(status)) {
+            if ("timeout".equals(cancellationReason) || paymentStatuses.contains("timeout")) return "timed_out";
+            if (paymentStatuses.contains("refunded")) return "cancelled_refunded";
+            if (paymentStatuses.contains("forfeited")) return "cancelled_no_refund";
+            if ("admin".equals(cancellationReason)) return "cancelled_admin";
+            if ("customer".equals(cancellationReason)
+                    && Collections.disjoint(paymentStatuses, Arrays.asList("verified", "refunded", "forfeited"))) {
+                return "cancelled_unpaid";
+            }
+            if ("customer".equals(cancellationReason)) return "cancelled_customer";
+            return "cancelled_legacy";
+        }
+        if ("verified".equals(status) || "paid".equals(status)) {
+            String checkOutDate = text(booking, "checkOutDate");
+            if (blank(checkOutDate)) checkOutDate = text(booking, "bookDate");
+            try {
+                if (LocalDate.parse(checkOutDate).isBefore(today)) return "completed";
+            } catch (RuntimeException ignored) {
+                return status;
+            }
+            return "confirmed";
+        }
+        return status;
     }
 
     private Object bookingStatus(String id, Map<String, Object> in) {
@@ -222,7 +264,17 @@ final class ApiHandler implements HttpHandler {
         String end = text(b, "checkOutDate"); if (blank(end)) end = text(b, "bookDate");
         if ("cancelled".equals(status) && end.compareTo(LocalDate.now().toString()) < 0)
             throw new HttpError(400, "Cannot cancel a past booking");
-        b.put("bookStatus", status); db.save("bookings", b, "bookID");
+        b.put("bookStatus", status);
+        if ("cancelled".equals(status)) {
+            String reason = text(in, "cancellationReason");
+            if (blank(reason)) reason = "admin";
+            if (!Arrays.asList("admin", "timeout").contains(reason))
+                throw new HttpError(400, "Cancellation reason must be admin or timeout");
+            b.put("cancellationReason", reason);
+        } else {
+            b.put("cancellationReason", null);
+        }
+        db.save("bookings", b, "bookID");
         return message("Booking status updated");
     }
 

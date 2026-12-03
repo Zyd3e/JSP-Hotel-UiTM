@@ -21,7 +21,7 @@ final class JsonStore {
         spec("staff", "contract_staff", "staffID", "staffID staffName staffPosition userID");
         spec("rooms", "rooms", "roomID", "roomID numGuest type");
         spec("halls", "halls", "hallID", "hallID capacity name");
-        spec("bookings", "bookings", "bookID", "bookID bookDate checkOutDate checkInTime checkOutTime bookStatus bookType rate totalPrice custID itemId itemName createdAt");
+        spec("bookings", "bookings", "bookID", "bookID bookDate checkOutDate checkInTime checkOutTime bookStatus cancellationReason bookType rate totalPrice custID itemId itemName createdAt");
         spec("payments", "payments", "paymentID", "paymentID bookID paymentDate paymentStatus paymentMethod cancellationDate refundDate refundAmount");
         spec("invoices", "invoices", "invoiceID", "invoiceID bookID invoiceDate description paymentMethod");
         spec("feedbacks", "feedbacks", "feedbackID", "feedbackID custID custName feedbackDate feedbackReview bookID");
@@ -48,6 +48,7 @@ final class JsonStore {
             Class.forName("com.mysql.cj.jdbc.Driver");
             try (Connection c = connection(); Statement s = c.createStatement()) { s.execute("SELECT 1"); }
             ensureRefundSchema();
+            ensureBookingOutcomeSchema();
             seedInitialData();
         } catch (Exception e) {
             throw new IllegalStateException("Cannot connect to MySQL: " + e.getMessage(), e);
@@ -74,6 +75,20 @@ final class JsonStore {
             ensurePaymentColumn(c, "cancellationDate", "DATE NULL");
             ensurePaymentColumn(c, "refundDate", "DATE NULL");
             ensurePaymentColumn(c, "refundAmount", "DECIMAL(10,2) NULL");
+        }
+    }
+
+    private void ensureBookingOutcomeSchema() throws SQLException {
+        try (Connection c = connection()) {
+            try (PreparedStatement p = c.prepareStatement(
+                    "SELECT 1 FROM `information_schema`.`COLUMNS` " +
+                            "WHERE `TABLE_SCHEMA`=DATABASE() AND `TABLE_NAME`='bookings' AND `COLUMN_NAME`='cancellationReason'");
+                 ResultSet rs = p.executeQuery()) {
+                if (rs.next()) return;
+            }
+            try (Statement s = c.createStatement()) {
+                s.executeUpdate("ALTER TABLE `bookings` ADD COLUMN `cancellationReason` VARCHAR(24) NULL");
+            }
         }
     }
 
@@ -230,14 +245,17 @@ final class JsonStore {
             while (it.hasNext()) {
                 Map<String, Object> row = it.next();
                 if (!"pending_payment".equals(row.get("bookStatus")) || row.get("createdAt") == null) continue;
+                LocalDateTime created;
                 try {
-                    LocalDateTime created = LocalDateTime.parse(String.valueOf(row.get("createdAt")));
-                    if (created.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() < cutoff) {
-                        delete(collection, String.valueOf(row.get("bookID")));
-                        it.remove();
-                    }
-                } catch (Exception ignored) {
+                    created = LocalDateTime.parse(String.valueOf(row.get("createdAt")));
+                } catch (DateTimeException ignored) {
                     // Flask leaves records with malformed timestamps untouched.
+                    continue;
+                }
+                if (created.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() < cutoff) {
+                    row.put("bookStatus", "cancelled");
+                    row.put("cancellationReason", "timeout");
+                    save(collection, row, "bookID");
                 }
             }
         }
@@ -324,7 +342,7 @@ final class JsonStore {
                 }
 
                 try (PreparedStatement p = c.prepareStatement(
-                        "UPDATE `bookings` SET `bookStatus`='cancelled' WHERE `bookID`=? AND `custID`=?")) {
+                        "UPDATE `bookings` SET `bookStatus`='cancelled',`cancellationReason`='customer' WHERE `bookID`=? AND `custID`=?")) {
                     p.setString(1, bookId);
                     p.setString(2, customerId);
                     if (p.executeUpdate() != 1) throw new SQLException("Booking cancellation did not update exactly one row");
