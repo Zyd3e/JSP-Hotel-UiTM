@@ -100,5 +100,3 @@ The Java API implements the Flask endpoints and their actual HTTP methods: authe
 - Invoice downloads remain PDFs with the same invoice details, but Java-generated PDF bytes/layout are not identical to ReportLab output.
 - The UI simulator and its test-only failure injection were intentionally removed. Normal attendance, booking, payment, and other application behavior remains.
 - Flask's development debugger/reloader is not reproduced; the Java server runs as a regular HTTP server.
-
-first 
