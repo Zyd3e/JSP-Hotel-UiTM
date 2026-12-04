@@ -39,7 +39,7 @@
         <h2 class="text-2xl font-sans font-bold text-slate-900 tracking-tight">Welcome back <span data-bind="custName">User Name</span>.</h2>
         <form id="booking-form" data-action="search-availability" class="bg-[#EFEFEF] rounded-2xl p-5 shadow-xs border border-slate-200/50 space-y-4">
           <div class="flex flex-col md:flex-row items-center gap-6">
-            <div class="p-2 text-slate-800 hidden md:block" aria-hidden="true">⌕</div>
+            <div class="p-2 text-slate-800 hidden md:block" aria-hidden="true"></div>
             <div class="w-[1px] h-8 bg-slate-300 hidden md:block"></div>
             <div class="flex-1 w-full space-y-1">
               <label for="booking-type" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Booking Type</label>
