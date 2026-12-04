@@ -36,7 +36,7 @@ set "PATH=%JAVA_HOME%\bin;%MAVEN_HOME%\bin;%PATH%"
 cd /d "%PROJECT_DIR%"
 
 echo Building the backend...
-call "%MVN_CMD%" -q package
+call "%MVN_CMD%" -q clean package
 if errorlevel 1 (
     echo Backend build failed. See the Maven errors above.
     goto failed
