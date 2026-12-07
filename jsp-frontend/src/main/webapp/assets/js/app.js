@@ -35,6 +35,7 @@
   let customerInvoices = [];
   let customerFeedbacks = [];
   let customerAvailable = [];
+  let customerAvailabilitySearched = false;
   let customerSelectedItem = null;
   let customerSelectedBooking = null;
   let customerSelectedPayment = null;
@@ -153,6 +154,7 @@
 
   async function submitJsonForm(form) {
     const action = form.dataset.action;
+    if (action === 'update-profile' && form.dataset.profileEditing !== 'true') return;
     const notice = getNotice(form, 'error');
     const values = formObject(form);
     if (action === 'apply-leave' && profile?.staffID) values.staffID = profile.staffID;
@@ -251,6 +253,7 @@
       if (action === 'update-profile' && result.customer) {
         profile = result.customer;
         updateStoredProfile(result.customer);
+        setCustomerProfileEditMode(false);
         renderCustomerProfile();
       }
       if (action === 'submit-payment' && app.dataset.screen === 'customer') {
@@ -1222,12 +1225,15 @@
       element.hidden = kind !== 'hall';
       element.classList.toggle('hidden', kind !== 'hall');
     });
-    const checkOut = document.getElementById('checkOutDate');
-    if (checkOut) {
-      checkOut.hidden = kind !== 'room';
-      checkOut.classList.toggle('hidden', kind !== 'room');
-    }
     return kind;
+  }
+
+  function resetCustomerAvailability() {
+    customerAvailable = [];
+    customerAvailabilitySearched = false;
+    renderCustomerAvailable();
+    const error = document.getElementById('customer-error');
+    if (error) { error.textContent = ''; error.hidden = true; error.classList.add('hidden'); }
   }
 
   function customerIsPast(booking) {
@@ -1341,6 +1347,14 @@
     const items = customerAvailable.filter((item) => bookingType === 'hall' || customerRoomCategory(item.type) === selectedType);
     if (!list || !empty) return;
     empty.hidden = items.length > 0;
+    const emptyTitle = document.getElementById('booking-empty-title');
+    const emptyHelp = document.getElementById('booking-empty-help');
+    if (emptyTitle) emptyTitle.textContent = customerAvailabilitySearched
+      ? 'No matching rooms are available for these search details.'
+      : 'Choose your booking details, then click Search.';
+    if (emptyHelp) emptyHelp.textContent = customerAvailabilitySearched
+      ? 'Try different dates or choose another booking type.'
+      : 'Availability will appear here after you search.';
     list.innerHTML = '';
     items.forEach((item) => {
       const card = customerTemplate('available-item-template');
@@ -1501,6 +1515,25 @@
     }
   }
 
+  function setCustomerProfileEditMode(editing) {
+    const form = document.getElementById('profile-form');
+    if (!form) return;
+    form.dataset.profileEditing = String(editing);
+    ['custName', 'custEmail', 'custPhone'].forEach((id) => {
+      const input = document.getElementById(id);
+      if (!input) return;
+      input.readOnly = !editing;
+      input.setAttribute('aria-readonly', String(!editing));
+      input.classList.toggle('bg-slate-50', !editing);
+      input.style.cursor = editing ? 'text' : 'default';
+      input.classList.toggle('bg-white', editing);
+      
+    });
+    document.getElementById('edit-profile-button').hidden = editing;
+    document.getElementById('save-profile-button').hidden = !editing;
+    document.getElementById('cancel-profile-button').hidden = !editing;
+  }
+
   function renderCustomerProfile() {
     const values = {
       custName: profile?.custName || '',
@@ -1531,6 +1564,8 @@
 
   async function initializeCustomerPortal() {
     if (app.dataset.screen !== 'customer' || !profile?.custID) return;
+    updateCustomerBookingType();
+    resetCustomerAvailability();
     renderCustomerProfile();
     const today = new Date();
     const bookDate = document.getElementById('bookDate');
@@ -1559,13 +1594,13 @@
       renderCustomerPayments();
       renderCustomerInvoices();
       renderCustomerFeedback();
-      await checkCustomerAvailability();
     } catch (error) {
       setCustomerNotice(error.message || 'Unable to load your customer records.', 'error');
     }
   }
 
   async function checkCustomerAvailability() {
+    customerAvailabilitySearched = true;
     const typeInput = document.getElementById('availability-type');
     const bookingSelect = document.getElementById('booking-type');
     const start = document.getElementById('bookDate')?.value || '';
@@ -1910,24 +1945,16 @@
         const invoiceId = element.dataset.invoiceId || invoice?.invoiceID || invoice?.invoiveID;
       if (invoiceId) downloadCustomerInvoice(invoiceId);
     } else if (action === 'profile-subview') {
+      if (element.dataset.subview !== 'main') {
+        setCustomerProfileEditMode(false);
+        renderCustomerProfile();
+      }
       setCustomerProfileView(element.dataset.subview || 'main');
     } else if (action === 'edit-profile') {
-      ['custName', 'custEmail', 'custPhone'].forEach((id) => {
-        const input = document.getElementById(id);
-        if (input) input.readOnly = false;
-      });
-      document.getElementById('edit-profile-button').hidden = true;
-      document.getElementById('save-profile-button').hidden = false;
-      document.getElementById('cancel-profile-button').hidden = false;
+      setCustomerProfileEditMode(true);
     } else if (action === 'cancel-profile-edit') {
+      setCustomerProfileEditMode(false);
       renderCustomerProfile();
-      ['custName', 'custEmail', 'custPhone'].forEach((id) => {
-        const input = document.getElementById(id);
-        if (input) input.readOnly = true;
-      });
-      document.getElementById('edit-profile-button').hidden = false;
-      document.getElementById('save-profile-button').hidden = true;
-      document.getElementById('cancel-profile-button').hidden = true;
     } else if (action === 'set-feedback-rating') {
       setFeedbackRating(Number(element.dataset.rating) || 5);
     } else if (action === 'reload-history') {
@@ -2087,7 +2114,11 @@
         document.getElementById('staff-sidebar')?.classList.add('-translate-x-full');
         document.getElementById('staff-sidebar-overlay')?.classList.add('hidden');
       }
-      if (app.dataset.screen === 'customer' && value === 'profile') setCustomerProfileView('main');
+      if (app.dataset.screen === 'customer') {
+        setCustomerProfileEditMode(false);
+        renderCustomerProfile();
+        if (value === 'profile') setCustomerProfileView('main');
+      }
       tab.closest('nav')?.querySelectorAll('[data-tab]').forEach((item) => {
         if (app.dataset.screen === 'customer') {
           item.classList.toggle('text-slate-900', item === tab);
@@ -2252,7 +2283,9 @@
     if (app.dataset.screen === 'customer') {
       if (changed instanceof HTMLSelectElement && changed.id === 'booking-type') {
         updateCustomerBookingType();
-        checkCustomerAvailability();
+        resetCustomerAvailability();
+      } else if (changed instanceof HTMLSelectElement && changed.id === 'numGuests') {
+        resetCustomerAvailability();
       } else if (changed instanceof HTMLInputElement && (changed.id === 'bookDate' || changed.id === 'checkOutDate')) {
         const start = document.getElementById('bookDate')?.value;
         const end = document.getElementById('checkOutDate')?.value;
@@ -2261,7 +2294,7 @@
           nextDay.setDate(nextDay.getDate() + 1);
           document.getElementById('checkOutDate').value = nextDay.toISOString().slice(0, 10);
         }
-        checkCustomerAvailability();
+        resetCustomerAvailability();
       }
     }
     if (changed instanceof HTMLInputElement && changed.hasAttribute('data-date-value')) {

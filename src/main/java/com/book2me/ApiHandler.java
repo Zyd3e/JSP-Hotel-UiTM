@@ -688,8 +688,18 @@ final class ApiHandler implements HttpHandler {
     private static int minutes(String time) {
         String[] p = time.split(":"); return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
     }
-    private static String next(String prefix, List<Map<String, Object>> rows) {
-        return prefix + String.format("%03d", rows.size() + 1);
+    static String next(String prefix, List<Map<String, Object>> rows) {
+        long highest = 0;
+        for (Map<String, Object> row : rows) {
+            for (Map.Entry<String, Object> entry : row.entrySet()) {
+                if (!entry.getKey().toLowerCase(Locale.ROOT).endsWith("id")
+                        || !(entry.getValue() instanceof String id)
+                        || !id.startsWith(prefix)) continue;
+                String suffix = id.substring(prefix.length());
+                if (suffix.matches("\\d+")) highest = Math.max(highest, Long.parseLong(suffix));
+            }
+        }
+        return prefix + String.format("%03d", highest + 1);
     }
     private static String text(Map<String, Object> map, String key) {
         Object value = map.get(key); return value == null ? null : String.valueOf(value);
