@@ -1346,7 +1346,13 @@
     const selectedType = document.getElementById('booking-type')?.value || '';
     const items = customerAvailable.filter((item) => bookingType === 'hall' || customerRoomCategory(item.type) === selectedType);
     if (!list || !empty) return;
-    empty.hidden = items.length > 0;
+    const hasAvailableItems = items.some((item) => item.isAvailable);
+    const showList = customerAvailabilitySearched ? hasAvailableItems : true;
+    const showEmpty = customerAvailabilitySearched ? !hasAvailableItems : items.length === 0;
+    list.hidden = !showList;
+    list.classList.toggle('hidden', !showList);
+    empty.hidden = !showEmpty;
+    empty.classList.toggle('hidden', !showEmpty);
     const emptyTitle = document.getElementById('booking-empty-title');
     const emptyHelp = document.getElementById('booking-empty-help');
     if (emptyTitle) emptyTitle.textContent = customerAvailabilitySearched
@@ -1624,7 +1630,13 @@
     const query = new URLSearchParams({ type: kind, date: start });
     if (kind === 'room') query.set('checkOutDate', end);
     const button = document.getElementById('search-availability-button');
+    const checking = document.getElementById('checking-availability');
+    const list = document.getElementById('available-items-list');
+    const empty = document.getElementById('booking-empty-state');
     if (button) { button.disabled = true; button.textContent = 'Searching...'; }
+    if (checking) { checking.hidden = false; checking.classList.remove('hidden'); }
+    if (list) { list.hidden = true; list.classList.add('hidden'); }
+    if (empty) { empty.hidden = true; empty.classList.add('hidden'); }
     try {
       const result = await request(`/api/bookings/check-availability?${query}`);
       customerAvailable = result.available || [];
@@ -1641,6 +1653,7 @@
       customerAvailable = [];
       renderCustomerAvailable();
     } finally {
+      if (checking) { checking.hidden = true; checking.classList.add('hidden'); }
       if (button) { button.disabled = false; button.textContent = 'Search'; }
     }
   }

@@ -87,6 +87,10 @@ class JspFrontendSmokeTest {
         assertTrue(page.body().contains("data-screen-view=\"landing\""));
         assertTrue(page.body().contains("data-screen-view=\"customer\""));
         assertTrue(page.body().contains(">Check-in/out</label>"));
+        assertTrue(page.body().contains("id=\"checking-availability\""));
+        assertTrue(page.body().contains("id=\"available-items-list\""));
+        assertTrue(page.body().contains("id=\"available-item-template\""));
+        assertTrue(page.body().contains("id=\"booking-empty-state\""));
         assertTrue(page.body().contains("data-profile-editing=\"false\""));
         assertTrue(page.body().contains("♙"));
         assertTrue(page.body().contains("readonly aria-readonly=\"true\""));
