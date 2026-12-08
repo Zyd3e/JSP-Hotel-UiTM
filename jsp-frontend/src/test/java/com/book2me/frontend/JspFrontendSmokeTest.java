@@ -86,6 +86,10 @@ class JspFrontendSmokeTest {
         assertEquals(200, page.statusCode());
         assertTrue(page.body().contains("data-screen-view=\"landing\""));
         assertTrue(page.body().contains("data-screen-view=\"customer\""));
+        assertTrue(page.body().contains(">Check-in/out</label>"));
+        assertTrue(page.body().contains("data-profile-editing=\"false\""));
+        assertTrue(page.body().contains("♙"));
+        assertTrue(page.body().contains("readonly aria-readonly=\"true\""));
         assertTrue(page.body().contains("data-screen-view=\"staff\""));
         assertTrue(page.body().contains("data-screen-view=\"admin\""));
         assertTrue(page.body().contains("value=\"Super Real Twins\""));

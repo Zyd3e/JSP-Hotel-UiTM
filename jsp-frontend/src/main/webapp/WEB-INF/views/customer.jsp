@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <section id="screen-customer" data-screen-view="customer" hidden>
 <div class="min-h-screen bg-white flex flex-col font-sans antialiased text-slate-800" id="customer-page">
   <header class="bg-white border-b border-slate-200 px-8 py-4 flex flex-col md:flex-row justify-between items-center shrink-0 shadow-xs z-30 sticky top-0">
@@ -7,8 +8,7 @@
     </div>
     <nav class="flex items-center gap-8 my-4 md:my-0" aria-label="Customer navigation">
       <button id="nav-book" type="button" data-tab="book" data-action="switch-tab" class="text-sm font-semibold transition-colors duration-155 py-1.5 cursor-pointer text-slate-900 border-b-2 border-indigo-600 font-bold">Home</button>
-      <button id="nav-status" type="button" data-tab="status" data-action="switch-tab" class="text-sm font-semibold transition-colors duration-155 py-1.5 cursor-pointer text-slate-500 hover:text-slate-950">Active Booking</button>
-      <button id="nav-history" type="button" data-tab="history" data-action="switch-tab" class="text-sm font-semibold transition-colors duration-155 py-1.5 cursor-pointer text-slate-500 hover:text-slate-950">History</button>
+      <button id="nav-status" type="button" data-tab="status" data-action="switch-tab" class="text-sm font-semibold transition-colors duration-155 py-1.5 cursor-pointer text-slate-500 hover:text-slate-950">Bookings</button>
       <button id="nav-profile" type="button" data-tab="profile" data-action="switch-tab" class="text-sm font-semibold transition-colors duration-155 py-1.5 cursor-pointer text-slate-500 hover:text-slate-950">Profile</button>
       <button id="nav-feedback" type="button" data-tab="feedback" data-action="switch-tab" class="text-sm font-semibold transition-colors duration-155 py-1.5 cursor-pointer text-slate-500 hover:text-slate-950">Submit Feedback</button>
     </nav>
@@ -40,7 +40,7 @@
         <h2 class="text-2xl font-sans font-bold text-slate-900 tracking-tight">Welcome back <span data-bind="custName">User Name</span>.</h2>
         <form id="booking-form" data-action="search-availability" class="bg-[#EFEFEF] rounded-2xl p-5 shadow-xs border border-slate-200/50 space-y-4">
           <div class="flex flex-col md:flex-row items-center gap-6">
-            <div class="p-2 text-slate-800 hidden md:block" aria-hidden="true">⌕</div>
+            <div class="p-2 text-slate-800 hidden md:block" aria-hidden="true"></div>
             <div class="w-[1px] h-8 bg-slate-300 hidden md:block"></div>
             <div class="flex-1 w-full space-y-1">
               <label for="booking-type" class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Booking Type</label>
@@ -97,8 +97,8 @@
           <div id="available-items-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
           <div id="booking-empty-state" class="p-16 text-center text-slate-500 bg-white rounded-2xl border border-slate-200" hidden>
             <div class="w-12 h-12 text-slate-300 mx-auto mb-3" aria-hidden="true">⌂</div>
-            <p class="text-sm font-semibold">No active assets matching your query criteria.</p>
-            <p class="text-xs text-slate-400 mt-1">Please try modifying your date check-in filters or choosing a different type!</p>
+            <p id="booking-empty-title" class="text-sm font-semibold">Choose your booking details, then click Search.</p>
+            <p id="booking-empty-help" class="text-xs text-slate-400 mt-1">Availability will appear here after you search.</p>
           </div>
           <template id="available-item-template">
             <article class="bg-white rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition duration-150 border border-slate-200 flex flex-col justify-between" data-item-card>
@@ -113,40 +113,27 @@
       </section>
 
       <section id="customer-tab-status" data-view="status" class="space-y-6" hidden>
-        <h2 class="text-2xl font-sans font-bold text-slate-900 tracking-tight flex items-center gap-2"><span class="w-6 h-6 text-indigo-600" aria-hidden="true">▦</span> Active Reservations</h2>
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-          <h3 class="text-md font-sans font-bold text-slate-800 mb-4">My Bookings Overview</h3>
-          <div id="active-bookings-empty" class="p-12 text-center bg-slate-50 rounded-xl text-slate-400 text-sm" hidden>No active and ongoing bookings found. Visit the Home screen to check availability and place a booking stay!</div>
-          <div id="active-bookings-list" class="space-y-4" data-list="active-bookings"></div>
-          <template id="active-booking-template"><article class="p-4 rounded-xl border border-slate-200 hover:border-slate-300 bg-slate-50/30 transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4" data-booking-card>
-            <div class="space-y-1 flex-1"><div class="flex items-center gap-2"><span data-field="bookID" class="text-xs font-bold text-indigo-600 font-mono"></span><span data-field="itemName" class="text-sm font-bold text-slate-800"></span></div><div class="text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1"><span>Date: <strong data-field="dates" class="text-slate-700"></strong></span><span>Rate: <strong data-field="rate" class="text-slate-800"></strong></span></div></div>
-            <div class="flex items-center gap-3 shrink-0 self-end sm:self-auto"><span data-field="hold-timer" class="px-2.5 py-1 bg-rose-100 text-rose-700 rounded-lg text-[10px] font-black font-mono animate-pulse" hidden></span><span data-field="status" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold"></span><button type="button" data-action="view-booking" class="p-1 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-lg transition" title="View Full Booking Info">View</button><button type="button" data-action="open-payment" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer">Pay Now</button></div>
-          </article></template>
-        </div>
-      </section>
-
-      <section id="customer-tab-history" data-view="history" class="space-y-8" hidden>
-        <h2 class="text-2xl font-sans font-bold text-slate-900 tracking-tight flex items-center gap-2"><span class="w-6 h-6 text-indigo-600" aria-hidden="true">↺</span> Historic &amp; Invoices</h2>
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-          <h3 class="text-md font-sans font-bold text-slate-800 mb-4">Complete Reservations History</h3>
-          <div id="booking-history-loading" class="py-16 text-center flex flex-col items-center justify-center gap-3" hidden><div class="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin"></div><p class="text-xs font-semibold text-slate-500 animate-pulse">Loading booking history...</p></div>
-          <div id="booking-history-error" class="p-6 bg-red-50 border border-red-200 rounded-2xl text-center space-y-3 my-2" hidden><p class="text-xs font-bold text-red-700 max-w-md mx-auto leading-relaxed"></p><button type="button" data-action="reload-history" class="mt-2 px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition cursor-pointer">Try Again</button></div>
-          <div id="booking-history-empty" class="p-12 text-center text-slate-400 text-xs font-medium" hidden>You have no past booking.</div>
-          <div id="booking-history-list" class="overflow-x-auto" data-list="booking-history">
-            <table class="w-full text-left text-xs"><thead><tr class="border-b border-slate-200 text-slate-400 uppercase tracking-widest font-bold"><th class="py-3 px-4">Booking ID</th><th class="py-3 px-4">Item Name</th><th class="py-3 px-4">Reservation Dates</th><th class="py-3 px-4">Rate</th><th class="py-3 px-4">Status</th><th class="py-3 px-4">Operation</th></tr></thead><tbody id="booking-history-rows"></tbody></table>
-          </div>
-          <template id="booking-history-row-template"><tr class="border-b border-slate-50 text-slate-600 hover:bg-slate-50/40"><td data-field="bookID" class="py-3 px-4 font-mono font-bold text-indigo-600"></td><td data-field="itemName" class="py-3 px-4 font-semibold text-slate-800"></td><td data-field="dates" class="py-3 px-4"></td><td data-field="rate" class="py-3 px-4 font-bold text-slate-800"></td><td data-field="status" class="py-3 px-4"></td><td class="py-3 px-4"><button type="button" data-action="view-booking" class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 text-indigo-700 font-bold rounded-lg hover:bg-indigo-100 transition cursor-pointer text-[10px]">View</button></td></tr></template>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <section class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-            <h3 class="text-md font-sans font-bold text-slate-800 mb-4 flex items-center gap-1.5">Invoice Payment</h3>
-            <div id="history-payment-empty" class="p-12 text-center text-slate-400 text-xs" hidden>No invoices payments submitted yet.</div>
-            <div id="history-payment-list" class="overflow-x-auto" data-list="history-payments"></div>
+        <h2 class="text-2xl font-sans font-bold text-slate-900 tracking-tight flex items-center gap-2"><svg class="w-6 h-6 text-purple-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg> Bookings</h2>
+        <div class="space-y-6">
+          <section class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-xs">
+            <h3 class="text-md font-sans font-bold text-slate-800 mb-4">Active Bookings</h3>
+            <p class="text-xs text-slate-500 mb-4">Cancel at least 24 hours before check-in for a full refund. Cancellations within 24 hours are non-refundable.</p>
+            <div id="active-bookings-empty" class="p-8 text-center bg-slate-50 rounded-xl text-slate-400 text-sm" hidden>No active bookings found.</div>
+            <div id="active-bookings-list" class="space-y-2" data-list="active-bookings"></div>
+            <template id="active-booking-template"><article class="p-2 rounded-xl border border-indigo-400 bg-indigo-100 transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3" data-booking-card>
+              <div class="space-y-1 flex-1 min-w-0"><div class="text-xs font-bold text-slate-900"><span data-field="bookID" class="text-indigo-800 font-mono"></span> <span data-field="itemName"></span></div><div class="text-xs text-slate-700 flex flex-wrap gap-x-3 gap-y-1"><span>Date: <strong data-field="dates"></strong></span><span>Rate: <strong data-field="rate"></strong></span></div></div>
+              <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto"><span data-field="hold-timer" class="px-2 py-1 bg-rose-100 text-rose-700 rounded-lg text-[10px] font-black font-mono animate-pulse" hidden></span><span data-field="status" class="inline-flex items-center px-2 py-1 rounded-full text-[10px] font-extrabold"></span><button type="button" data-action="open-payment" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full text-[10px] font-bold transition cursor-pointer">Pay Now</button><button type="button" data-action="view-booking" class="p-1 text-slate-500 hover:text-indigo-700 rounded-lg transition cursor-pointer" title="View full booking information" aria-label="View full booking information"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
+            </article></template>
           </section>
-          <section class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-            <h3 class="text-md font-sans font-bold text-slate-800 mb-4 flex items-center gap-1.5">Generated Billing Invoices</h3>
-            <div id="invoice-empty" class="p-12 text-center text-slate-400 text-xs" hidden>No invoices generated yet. Stays are automatically invoiced upon secure checkout.</div>
-            <div id="invoice-list" class="overflow-x-auto" data-list="invoices"></div>
+          <section class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-xs">
+            <h3 class="text-md font-sans font-bold text-slate-800 mb-4 flex items-center gap-2"><svg class="w-5 h-5 text-purple-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg> History</h3>
+            <h4 class="text-sm font-bold text-slate-700 mb-4">Past Booking</h4>
+            <div id="past-bookings-empty" class="p-8 text-center bg-slate-50 rounded-xl text-slate-400 text-sm" hidden>No past bookings found.</div>
+            <div id="past-bookings-list" class="space-y-2" data-list="past-bookings"></div>
+            <template id="past-booking-template"><article class="p-2 rounded-xl border border-indigo-400 bg-indigo-100 transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3" data-booking-card>
+              <div class="space-y-1 flex-1 min-w-0"><div class="text-xs font-bold text-slate-900"><span data-field="bookID" class="text-indigo-800 font-mono"></span> <span data-field="itemName"></span></div><div class="text-xs text-slate-700 flex flex-wrap gap-x-3 gap-y-1"><span>Date: <strong data-field="dates"></strong></span><span>Rate: <strong data-field="rate"></strong></span></div></div>
+              <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto"><span data-field="status" class="inline-flex items-center px-2 py-1 rounded-full text-[10px] font-extrabold" hidden></span><button type="button" data-action="view-booking" class="p-1 text-slate-500 hover:text-indigo-700 rounded-lg transition cursor-pointer" title="View full booking information" aria-label="View full booking information"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></div>
+            </article></template>
           </section>
         </div>
       </section>
@@ -179,15 +166,15 @@
           <h2 class="text-2xl font-sans font-bold text-slate-900 tracking-tight flex items-center gap-2"><span class="w-6 h-6 text-indigo-600" aria-hidden="true">♙</span> Account Profile &amp; Settings</h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
             <button type="button" data-action="profile-subview" data-subview="booking_history" class="p-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl flex items-center justify-between shadow-xs transition duration-150 cursor-pointer text-left"><span><span class="block font-bold text-sm">View Booking History</span><span class="block text-xs text-indigo-100 mt-1">Review complete records of past and active stays</span></span><span class="w-5 h-5 opacity-80" aria-hidden="true">↺</span></button>
-            <button type="button" data-action="profile-subview" data-subview="payment_history" class="p-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl flex items-center justify-between shadow-xs transition duration-150 cursor-pointer text-left"><span><span class="block font-bold text-sm">View Payment History</span><span class="block text-xs text-emerald-100 mt-1">Check verified transactions and statement allocations</span></span><span class="w-5 h-5 opacity-80" aria-hidden="true">▤</span></button>
+            <button type="button" data-action="profile-subview" data-subview="payment_history" class="p-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl flex items-center justify-between shadow-xs transition duration-150 cursor-pointer text-left"><span><span class="block font-bold text-sm">View Payments &amp; Invoices</span><span class="block text-xs text-emerald-100 mt-1">Review transactions, refunds, and billing invoices</span></span><span class="w-5 h-5 opacity-80" aria-hidden="true">▤</span></button>
           </div>
           <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs mt-6">
-            <form id="profile-form" data-action="update-profile">
+            <form id="profile-form" data-action="update-profile" data-profile-editing="false">
               <div class="flex items-center justify-between mb-6"><h3 class="text-md font-sans font-bold text-slate-800">Account Information</h3><div class="flex items-center gap-2"><button type="button" id="edit-profile-button" data-action="edit-profile" class="px-4 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl text-xs font-semibold transition cursor-pointer">Edit Profile</button><button type="submit" id="save-profile-button" data-action="update-profile" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition cursor-pointer disabled:opacity-50" hidden>Save Changes</button><button type="button" id="cancel-profile-button" data-action="cancel-profile-edit" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-semibold transition cursor-pointer" hidden>Cancel</button></div></div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="space-y-2"><label for="custName" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Full Name</label><input id="custName" name="custName" type="text" required class="w-full text-sm font-semibold text-slate-800 p-3 bg-white rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" readonly></div>
-                <div class="space-y-2"><label for="custEmail" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Email Address</label><input id="custEmail" name="custEmail" type="email" required class="w-full text-sm font-semibold text-slate-800 p-3 bg-white rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" readonly></div>
-                <div class="space-y-2"><label for="custPhone" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Phone Number</label><input id="custPhone" name="custPhone" type="text" required class="w-full text-sm font-semibold text-slate-800 p-3 bg-white rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" readonly></div>
+                <div class="space-y-2"><label for="custName" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Full Name</label><input id="custName" name="custName" type="text" required class="w-full text-sm font-semibold text-slate-800 p-3 bg-slate-50 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" style="cursor: default;" readonly aria-readonly="true"></div>
+                <div class="space-y-2"><label for="custEmail" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Email Address</label><input id="custEmail" name="custEmail" type="email" required class="w-full text-sm font-semibold text-slate-800 p-3 bg-slate-50 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" style="cursor: default;" readonly aria-readonly="true"></div>
+                <div class="space-y-2"><label for="custPhone" class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Phone Number</label><input id="custPhone" name="custPhone" type="text" required class="w-full text-sm font-semibold text-slate-800 p-3 bg-slate-50 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500" style="cursor: default;" readonly aria-readonly="true"></div>
                 <div class="space-y-2"><span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Customer ID</span><div id="profile-customer-id" class="text-sm font-mono font-bold text-indigo-600 p-3 bg-indigo-50 rounded-lg border border-indigo-200"></div><input type="hidden" name="custID" data-bind="custID"></div>
                 <div class="space-y-2"><span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Bookings</span><div id="profile-total-bookings" class="text-sm font-semibold text-slate-800 p-3 bg-slate-50 rounded-lg border border-slate-200">0 reservations</div></div>
                 <div class="space-y-2"><span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Spend</span><div id="profile-total-spend" class="text-sm font-bold text-emerald-700 p-3 bg-emerald-50 rounded-lg border border-emerald-200">RM 0.00</div></div>
@@ -211,6 +198,11 @@
               <div class="text-[10px] text-slate-400 font-medium flex items-center gap-1 bg-slate-50 p-2 rounded-lg"><span>Click on any transaction row to view detailed transaction info.</span></div>
               <div id="payment-history-list" class="overflow-x-auto" data-list="payment-history"></div>
             </div>
+          </div>
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 mt-4">
+            <h3 class="text-md font-sans font-bold text-slate-800">Generated Billing Invoices</h3>
+            <div id="invoice-empty" class="p-8 text-center text-slate-400 text-xs" hidden>No invoices generated yet.</div>
+            <div id="invoice-list" class="overflow-x-auto" data-list="invoices"></div>
           </div>
         </div>
       </section>
@@ -247,7 +239,7 @@
             <div class="py-2.5 grid grid-cols-3 gap-2"><span class="text-slate-400 font-bold uppercase tracking-wider">Date</span><span id="detail-booking-dates" class="col-span-2 font-medium text-slate-800"></span></div>
             <div class="py-2.5 grid grid-cols-3 gap-2"><span class="text-slate-400 font-bold uppercase tracking-wider">Total Price</span><span id="detail-booking-rate" class="col-span-2 font-extrabold text-slate-900"></span></div>
             <div class="py-2.5 grid grid-cols-3 gap-2"><span class="text-slate-400 font-bold uppercase tracking-wider">Status</span><span id="detail-booking-status" class="col-span-2"></span></div>
-            <div class="py-2.5 grid grid-cols-3 gap-2 items-center"><span class="text-slate-400 font-bold uppercase tracking-wider">Operation</span><span class="col-span-2"><button type="button" data-action="proceed-payment" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold transition shadow-xs text-[10px]">Proceed Payment</button><span data-field="no-operations" class="text-slate-400 italic">No operations available</span></span></div>
+            <div class="py-2.5 grid grid-cols-3 gap-2 items-center"><span class="text-slate-400 font-bold uppercase tracking-wider">Operation</span><span class="col-span-2 flex flex-wrap items-center gap-2"><button type="button" data-action="proceed-payment" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold transition shadow-xs text-[10px]">Proceed Payment</button><button type="button" data-action="cancel-customer-booking" class="px-3 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg font-bold transition text-[10px]">Cancel Booking</button><span data-field="no-operations" class="text-slate-400 italic">No operations available</span></span></div>
           </div>
           <div class="pt-2 flex justify-end"><button type="button" data-action="close-booking-detail" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer">Close View</button></div>
         </div>
@@ -265,6 +257,7 @@
             <div class="flex justify-between"><span class="text-slate-500 font-bold">Date:</span><span id="detail-payment-date" class="font-semibold text-slate-800"></span></div>
             <div class="flex flex-col gap-1 pt-1 border-t border-slate-50"><span class="text-slate-500 font-bold">Description:</span><span id="detail-payment-description" class="text-slate-700 bg-slate-50 p-2 rounded-lg text-[11px] leading-relaxed font-medium"></span></div>
             <div class="flex justify-between pt-2 border-t border-slate-100"><span class="text-slate-500 font-bold">Status:</span><span id="detail-payment-status" class="font-bold"></span></div>
+            <div id="detail-payment-refund" class="flex justify-between text-rose-700" hidden><span class="font-bold">Refund:</span><span id="detail-payment-refund-info" class="font-semibold text-right"></span></div>
           </div>
           <button type="button" data-action="download-invoice" class="w-full flex items-center justify-center gap-2 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs transition shadow-xs">Download Invoice</button>
         </div>

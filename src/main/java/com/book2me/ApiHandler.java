@@ -77,6 +77,8 @@ final class ApiHandler implements HttpHandler {
             String id = parts[3];
             if (method.equals("GET") && parts[2].equals("bookings") && parts[3].equals("customer")) return customerBookings(parts[4]);
             if (method.equals("GET") && parts[2].equals("payments") && parts[3].equals("customer")) return customerPayments(parts[4]);
+            if (method.equals("POST") && parts[2].equals("bookings") && parts[4].equals("cancel"))
+                return cancelCustomerBooking(id, in);
             if (method.equals("GET") && parts[2].equals("attendance") && parts[3].equals("staff"))
                 return filterReverse("attendance", "staffID", parts[4]);
             if (method.equals("GET") && parts[2].equals("leave") && parts[3].equals("staff"))
@@ -197,7 +199,7 @@ final class ApiHandler implements HttpHandler {
     private Object customerBookings(String cust) {
         List<Map<String, Object>> found = new ArrayList<>();
         for (Map<String, Object> b : db.all("bookings")) if (Objects.equals(b.get("custID"), cust)) found.add(b);
-        return ok(reversed(found));
+        return ok(withBookingDisplayStatuses(found));
     }
 
     private List<Map<String, Object>> joinBookings() {
@@ -209,7 +211,49 @@ final class ApiHandler implements HttpHandler {
             copy.put("customerEmail", c == null ? "" : c.get("custEmail"));
             copy.put("customerPhone", c == null ? "" : c.get("custPhone")); result.add(copy);
         }
-        return reversed(result);
+        return withBookingDisplayStatuses(result);
+    }
+
+    private List<Map<String, Object>> withBookingDisplayStatuses(List<Map<String, Object>> bookings) {
+        Map<String, List<String>> paymentStatuses = new HashMap<>();
+        for (Map<String, Object> payment : db.all("payments")) {
+            paymentStatuses.computeIfAbsent(text(payment, "bookID"), ignored -> new ArrayList<>())
+                    .add(text(payment, "paymentStatus"));
+        }
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"));
+        for (Map<String, Object> booking : bookings) {
+            booking.put("displayStatus", bookingDisplayStatus(booking,
+                    paymentStatuses.getOrDefault(text(booking, "bookID"), Collections.emptyList()), today));
+        }
+        return reversed(bookings);
+    }
+
+    static String bookingDisplayStatus(Map<String, Object> booking, List<String> paymentStatuses, LocalDate today) {
+        String status = text(booking, "bookStatus");
+        String cancellationReason = text(booking, "cancellationReason");
+        if ("cancelled".equals(status) || "timed_out".equals(status)) {
+            if ("timeout".equals(cancellationReason) || paymentStatuses.contains("timeout")) return "timed_out";
+            if (paymentStatuses.contains("refunded")) return "cancelled_refunded";
+            if (paymentStatuses.contains("forfeited")) return "cancelled_no_refund";
+            if ("admin".equals(cancellationReason)) return "cancelled_admin";
+            if ("customer".equals(cancellationReason)
+                    && Collections.disjoint(paymentStatuses, Arrays.asList("verified", "refunded", "forfeited"))) {
+                return "cancelled_unpaid";
+            }
+            if ("customer".equals(cancellationReason)) return "cancelled_customer";
+            return "cancelled_legacy";
+        }
+        if ("verified".equals(status) || "paid".equals(status)) {
+            String checkOutDate = text(booking, "checkOutDate");
+            if (blank(checkOutDate)) checkOutDate = text(booking, "bookDate");
+            try {
+                if (LocalDate.parse(checkOutDate).isBefore(today)) return "completed";
+            } catch (RuntimeException ignored) {
+                return status;
+            }
+            return "confirmed";
+        }
+        return status;
     }
 
     private Object bookingStatus(String id, Map<String, Object> in) {
@@ -220,8 +264,32 @@ final class ApiHandler implements HttpHandler {
         String end = text(b, "checkOutDate"); if (blank(end)) end = text(b, "bookDate");
         if ("cancelled".equals(status) && end.compareTo(LocalDate.now().toString()) < 0)
             throw new HttpError(400, "Cannot cancel a past booking");
-        b.put("bookStatus", status); db.save("bookings", b, "bookID");
+        b.put("bookStatus", status);
+        if ("cancelled".equals(status)) {
+            String reason = text(in, "cancellationReason");
+            if (blank(reason)) reason = "admin";
+            if (!Arrays.asList("admin", "timeout").contains(reason))
+                throw new HttpError(400, "Cancellation reason must be admin or timeout");
+            b.put("cancellationReason", reason);
+        } else {
+            b.put("cancellationReason", null);
+        }
+        db.save("bookings", b, "bookID");
         return message("Booking status updated");
+    }
+
+    private Object cancelCustomerBooking(String id, Map<String, Object> in) {
+        String customerId = text(in, "custID");
+        if (blank(customerId)) throw new HttpError(400, "Customer ID is required");
+        Map<String, Object> result = db.cancelCustomerBooking(id, customerId,
+                LocalDateTime.now(ZoneId.of("Asia/Kuala_Lumpur")));
+        String outcome = text(result, "outcome");
+        if ("not_found".equals(outcome)) throw new HttpError(404, "Booking not found");
+        if ("forbidden".equals(outcome)) throw new HttpError(403, "This booking does not belong to your account");
+        if ("already_cancelled".equals(outcome)) throw new HttpError(409, "This booking has already been cancelled");
+        if ("past".equals(outcome)) throw new HttpError(400, "Cannot cancel a booking after its check-in time");
+        result.put("message", "Booking cancelled");
+        return ok(result);
     }
 
     private Object bookingDate(String id, Map<String, Object> in) {
@@ -229,6 +297,8 @@ final class ApiHandler implements HttpHandler {
         if (blank(start) || blank(end)) throw new HttpError(400, "Both bookDate and checkOutDate are required");
         Map<String, Object> b = db.find("bookings", "bookID", id);
         if (b == null) throw new HttpError(404, "Booking not found");
+        if ("cancelled".equals(b.get("bookStatus")))
+            throw new HttpError(409, "Cannot modify a cancelled booking");
         String oldEnd = text(b, "checkOutDate"); if (blank(oldEnd)) oldEnd = text(b, "bookDate");
         if (oldEnd.compareTo(LocalDate.now().toString()) < 0) throw new HttpError(400, "Cannot modify dates of a past booking");
         String type = text(b, "bookType");
@@ -248,11 +318,15 @@ final class ApiHandler implements HttpHandler {
     private Object createPayment(Map<String, Object> in) {
         String bookId = text(in, "bookID"), method = text(in, "paymentMethod");
         if (blank(bookId) || blank(method)) throw new HttpError(400, "Booking ID and payment method are required");
+        Map<String, Object> booking = db.find("bookings", "bookID", bookId);
+        if (booking == null) throw new HttpError(404, "Booking not found");
+        if (!"pending_payment".equals(booking.get("bookStatus")))
+            throw new HttpError(409, "This booking is not awaiting payment");
         List<Map<String, Object>> payments = db.all("payments");
         for (Map<String, Object> p : payments) if (Objects.equals(p.get("bookID"), bookId) && !"rejected".equals(p.get("paymentStatus")))
             throw new HttpError(400, "A valid payment record is already in progress for this booking");
-        Map<String, Object> booking = db.find("bookings", "bookID", bookId);
-        if (booking != null) { booking.put("bookStatus", "verified"); db.save("bookings", booking, "bookID"); }
+        booking.put("bookStatus", "verified");
+        db.save("bookings", booking, "bookID");
         Map<String, Object> payment = JsonStore.map("paymentID", next("P", payments), "bookID", bookId,
                 "paymentDate", LocalDate.now().toString(), "paymentStatus", "verified", "paymentMethod", method);
         db.add("payments", payment, "paymentID");
@@ -301,8 +375,12 @@ final class ApiHandler implements HttpHandler {
         if (!Arrays.asList("verified", "rejected").contains(status)) throw new HttpError(400, "Status must be verified or rejected");
         Map<String, Object> p = db.find("payments", "paymentID", id);
         if (p == null) throw new HttpError(404, "Payment record not found");
-        p.put("paymentStatus", status); db.save("payments", p, "paymentID");
+        if (Arrays.asList("refunded", "forfeited").contains(p.get("paymentStatus")))
+            throw new HttpError(409, "A cancelled booking payment cannot be changed");
         Map<String, Object> b = db.find("bookings", "bookID", text(p, "bookID"));
+        if (b != null && "cancelled".equals(b.get("bookStatus")))
+            throw new HttpError(409, "A cancelled booking payment cannot be changed");
+        p.put("paymentStatus", status); db.save("payments", p, "paymentID");
         if (b != null) { b.put("bookStatus", "verified".equals(status) ? "verified" : "pending_payment"); db.save("bookings", b, "bookID"); }
         return message("Payment decision evaluated: " + status);
     }
@@ -610,8 +688,18 @@ final class ApiHandler implements HttpHandler {
     private static int minutes(String time) {
         String[] p = time.split(":"); return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
     }
-    private static String next(String prefix, List<Map<String, Object>> rows) {
-        return prefix + String.format("%03d", rows.size() + 1);
+    static String next(String prefix, List<Map<String, Object>> rows) {
+        long highest = 0;
+        for (Map<String, Object> row : rows) {
+            for (Map.Entry<String, Object> entry : row.entrySet()) {
+                if (!entry.getKey().toLowerCase(Locale.ROOT).endsWith("id")
+                        || !(entry.getValue() instanceof String id)
+                        || !id.startsWith(prefix)) continue;
+                String suffix = id.substring(prefix.length());
+                if (suffix.matches("\\d+")) highest = Math.max(highest, Long.parseLong(suffix));
+            }
+        }
+        return prefix + String.format("%03d", highest + 1);
     }
     private static String text(Map<String, Object> map, String key) {
         Object value = map.get(key); return value == null ? null : String.valueOf(value);

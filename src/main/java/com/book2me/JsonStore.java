@@ -2,6 +2,7 @@ package com.book2me;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
@@ -20,8 +21,8 @@ final class JsonStore {
         spec("staff", "contract_staff", "staffID", "staffID staffName staffPosition userID");
         spec("rooms", "rooms", "roomID", "roomID numGuest type");
         spec("halls", "halls", "hallID", "hallID capacity name");
-        spec("bookings", "bookings", "bookID", "bookID bookDate checkOutDate checkInTime checkOutTime bookStatus bookType rate totalPrice custID itemId itemName createdAt");
-        spec("payments", "payments", "paymentID", "paymentID bookID paymentDate paymentStatus paymentMethod");
+        spec("bookings", "bookings", "bookID", "bookID bookDate checkOutDate checkInTime checkOutTime bookStatus cancellationReason bookType rate totalPrice custID itemId itemName createdAt");
+        spec("payments", "payments", "paymentID", "paymentID bookID paymentDate paymentStatus paymentMethod cancellationDate refundDate refundAmount");
         spec("invoices", "invoices", "invoiceID", "invoiceID bookID invoiceDate description paymentMethod");
         spec("feedbacks", "feedbacks", "feedbackID", "feedbackID custID custName feedbackDate feedbackReview bookID");
         spec("schedules", "schedules", "scheduleID", "scheduleID shiftTime shiftType staffID staffName date startShift endShift totalHours");
@@ -46,9 +47,62 @@ final class JsonStore {
                     + "&allowPublicKeyRetrieval=" + publicKeyRetrievalSetting();
             Class.forName("com.mysql.cj.jdbc.Driver");
             try (Connection c = connection(); Statement s = c.createStatement()) { s.execute("SELECT 1"); }
+            ensureRefundSchema();
+            ensureBookingOutcomeSchema();
             seedInitialData();
         } catch (Exception e) {
             throw new IllegalStateException("Cannot connect to MySQL: " + e.getMessage(), e);
+        }
+    }
+
+    private void ensureRefundSchema() throws SQLException {
+        try (Connection c = connection()) {
+            String paymentStatusType = null;
+            try (PreparedStatement p = c.prepareStatement(
+                    "SELECT `COLUMN_TYPE` FROM `information_schema`.`COLUMNS` " +
+                            "WHERE `TABLE_SCHEMA`=DATABASE() AND `TABLE_NAME`='payments' AND `COLUMN_NAME`='paymentStatus'");
+                 ResultSet rs = p.executeQuery()) {
+                if (rs.next()) paymentStatusType = rs.getString(1);
+            }
+            if (paymentStatusType == null) throw new SQLException("The payments.paymentStatus column is missing");
+            String normalizedType = paymentStatusType.toLowerCase(Locale.ROOT);
+            if (!normalizedType.contains("'refunded'") || !normalizedType.contains("'forfeited'")) {
+                try (Statement s = c.createStatement()) {
+                    s.executeUpdate("ALTER TABLE `payments` MODIFY COLUMN `paymentStatus` " +
+                            "ENUM('pending','verified','rejected','refunded','forfeited') NOT NULL DEFAULT 'pending'");
+                }
+            }
+            ensurePaymentColumn(c, "cancellationDate", "DATE NULL");
+            ensurePaymentColumn(c, "refundDate", "DATE NULL");
+            ensurePaymentColumn(c, "refundAmount", "DECIMAL(10,2) NULL");
+        }
+    }
+
+    private void ensureBookingOutcomeSchema() throws SQLException {
+        try (Connection c = connection()) {
+            try (PreparedStatement p = c.prepareStatement(
+                    "SELECT 1 FROM `information_schema`.`COLUMNS` " +
+                            "WHERE `TABLE_SCHEMA`=DATABASE() AND `TABLE_NAME`='bookings' AND `COLUMN_NAME`='cancellationReason'");
+                 ResultSet rs = p.executeQuery()) {
+                if (rs.next()) return;
+            }
+            try (Statement s = c.createStatement()) {
+                s.executeUpdate("ALTER TABLE `bookings` ADD COLUMN `cancellationReason` VARCHAR(24) NULL");
+            }
+        }
+    }
+
+    private void ensurePaymentColumn(Connection c, String column, String definition) throws SQLException {
+        try (PreparedStatement p = c.prepareStatement(
+                "SELECT 1 FROM `information_schema`.`COLUMNS` " +
+                        "WHERE `TABLE_SCHEMA`=DATABASE() AND `TABLE_NAME`='payments' AND `COLUMN_NAME`=?")) {
+            p.setString(1, column);
+            try (ResultSet rs = p.executeQuery()) {
+                if (rs.next()) return;
+            }
+        }
+        try (Statement s = c.createStatement()) {
+            s.executeUpdate("ALTER TABLE `payments` ADD COLUMN `" + column + "` " + definition);
         }
     }
 
@@ -191,14 +245,17 @@ final class JsonStore {
             while (it.hasNext()) {
                 Map<String, Object> row = it.next();
                 if (!"pending_payment".equals(row.get("bookStatus")) || row.get("createdAt") == null) continue;
+                LocalDateTime created;
                 try {
-                    LocalDateTime created = LocalDateTime.parse(String.valueOf(row.get("createdAt")));
-                    if (created.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() < cutoff) {
-                        delete(collection, String.valueOf(row.get("bookID")));
-                        it.remove();
-                    }
-                } catch (Exception ignored) {
+                    created = LocalDateTime.parse(String.valueOf(row.get("createdAt")));
+                } catch (DateTimeException ignored) {
                     // Flask leaves records with malformed timestamps untouched.
+                    continue;
+                }
+                if (created.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() < cutoff) {
+                    row.put("bookStatus", "cancelled");
+                    row.put("cancellationReason", "timeout");
+                    save(collection, row, "bookID");
                 }
             }
         }
@@ -236,6 +293,104 @@ final class JsonStore {
         } catch (Exception e) { throw new IllegalStateException(e.getMessage(), e); }
     }
 
+    Map<String, Object> cancelCustomerBooking(String bookId, String customerId, LocalDateTime now) {
+        try (Connection c = connection()) {
+            c.setAutoCommit(false);
+            try {
+                String ownerId;
+                String status;
+                LocalDate checkInDate;
+                LocalTime checkInTime;
+                BigDecimal amount;
+                try (PreparedStatement p = c.prepareStatement(
+                        "SELECT `custID`,`bookStatus`,`bookDate`,`checkInTime`,`rate` FROM `bookings` WHERE `bookID`=? FOR UPDATE")) {
+                    p.setString(1, bookId);
+                    try (ResultSet rs = p.executeQuery()) {
+                        if (!rs.next()) {
+                            c.rollback();
+                            return map("outcome", "not_found");
+                        }
+                        ownerId = rs.getString("custID");
+                        status = rs.getString("bookStatus");
+                        checkInDate = rs.getDate("bookDate").toLocalDate();
+                        checkInTime = rs.getTime("checkInTime").toLocalTime();
+                        amount = rs.getBigDecimal("rate");
+                    }
+                }
+                if (!Objects.equals(ownerId, customerId)) {
+                    c.rollback();
+                    return map("outcome", "forbidden");
+                }
+                if ("cancelled".equals(status)) {
+                    c.rollback();
+                    return map("outcome", "already_cancelled");
+                }
+
+                LocalDateTime checkIn = LocalDateTime.of(checkInDate, checkInTime);
+                if (!checkIn.isAfter(now)) {
+                    c.rollback();
+                    return map("outcome", "past");
+                }
+                boolean refundEligible = refundEligible(checkIn, now);
+                List<String> capturedPayments = new ArrayList<>();
+                try (PreparedStatement p = c.prepareStatement(
+                        "SELECT `paymentID` FROM `payments` WHERE `bookID`=? AND `paymentStatus`='verified' FOR UPDATE")) {
+                    p.setString(1, bookId);
+                    try (ResultSet rs = p.executeQuery()) {
+                        while (rs.next()) capturedPayments.add(rs.getString("paymentID"));
+                    }
+                }
+
+                try (PreparedStatement p = c.prepareStatement(
+                        "UPDATE `bookings` SET `bookStatus`='cancelled',`cancellationReason`='customer' WHERE `bookID`=? AND `custID`=?")) {
+                    p.setString(1, bookId);
+                    p.setString(2, customerId);
+                    if (p.executeUpdate() != 1) throw new SQLException("Booking cancellation did not update exactly one row");
+                }
+                String paymentStatus = refundEligible ? "refunded" : "forfeited";
+                LocalDate cancellationDate = now.toLocalDate();
+                try (PreparedStatement p = c.prepareStatement(
+                        "UPDATE `payments` SET `paymentStatus`=?,`cancellationDate`=?,`refundDate`=?,`refundAmount`=? WHERE `paymentID`=?")) {
+                    for (int i = 0; i < capturedPayments.size(); i++) {
+                        p.setString(1, paymentStatus);
+                        p.setDate(2, java.sql.Date.valueOf(cancellationDate));
+                        p.setDate(3, refundEligible ? java.sql.Date.valueOf(cancellationDate) : null);
+                        p.setBigDecimal(4, refundEligible && i == 0 ? amount : BigDecimal.ZERO);
+                        p.setString(5, capturedPayments.get(i));
+                        p.addBatch();
+                    }
+                    p.executeBatch();
+                }
+                c.commit();
+                BigDecimal refundAmount = refundEligible && !capturedPayments.isEmpty() ? amount : BigDecimal.ZERO;
+                return map("outcome", "cancelled", "paymentCaptured", !capturedPayments.isEmpty(),
+                        "refundRecorded", refundEligible && !capturedPayments.isEmpty(),
+                        "refundAmount", refundAmount, "paymentStatus", capturedPayments.isEmpty() ? null : paymentStatus,
+                        "cancellationDate", cancellationDate.toString());
+            } catch (SQLException e) {
+                rollback(c, e);
+                throw new IllegalStateException("Could not cancel booking: " + e.getMessage(), e);
+            } catch (RuntimeException e) {
+                rollback(c, e);
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not cancel booking: " + e.getMessage(), e);
+        }
+    }
+
+    static boolean refundEligible(LocalDateTime checkIn, LocalDateTime now) {
+        return !checkIn.isBefore(now.plusHours(24));
+    }
+
+    private static void rollback(Connection c, Throwable cause) {
+        try {
+            c.rollback();
+        } catch (SQLException rollbackError) {
+            cause.addSuppressed(rollbackError);
+        }
+    }
+
     void delete(String collection, String id) {
         Spec s = specFor(collection);
         try (Connection c = connection(); PreparedStatement p = c.prepareStatement(
@@ -254,6 +409,7 @@ final class JsonStore {
         if (value == null) return null;
         String s = String.valueOf(value);
         if (column.equals("bookDate") || column.equals("checkOutDate") || column.equals("paymentDate")
+                || column.equals("cancellationDate") || column.equals("refundDate")
                 || column.equals("invoiceDate") || column.equals("feedbackDate") || column.equals("date")
                 || column.equals("leaveDate") || column.equals("leaveStart") || column.equals("leaveEnd")
                 || column.equals("attendDate")) {
