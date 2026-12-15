@@ -1,7 +1,7 @@
-<%-- <<view>> :SubmitFeedbackForm (Feedback) --%><%@ page pageEncoding="UTF-8" %><h2 class="text-2xl font-sans font-bold text-slate-900 tracking-tight flex items-center gap-2"><span class="w-6 h-6 text-indigo-600" aria-hidden="true">✉</span> Give Your Feedback</h2>
+<%-- <<view>> :SubmitFeedbackForm (Feedback) --%><%@ page pageEncoding="UTF-8" %><h2 class="text-2xl font-sans font-bold text-slate-900 tracking-tight flex items-center gap-2"><span class="w-6 h-6 text-indigo-600" aria-hidden="true">✉</span> Feedback</h2>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div class="lg:col-span-1 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs self-start">
-            <h3 class="text-md font-sans font-bold text-slate-800 mb-4">Post stay evaluation</h3>
+            <h3 class="text-md font-sans font-bold text-slate-800 mb-4">Give your review</h3>
             <%@ include file="noEligibleStayForm.jsp" %>
             <form id="feedback-form" data-action="submit-feedback" class="space-y-4">
               <input type="hidden" name="custID" data-bind="custID"><input type="hidden" name="guestName" data-bind="custName">

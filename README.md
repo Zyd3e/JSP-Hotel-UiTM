@@ -84,7 +84,7 @@ The JSP frontend runs at `http://127.0.0.1:8081/book2me-jsp-frontend/`, and its 
 
 | Original project file(s) | Java project equivalent |
 | --- | --- |
-| `backend/app.py` | `src/main/java/com/book2me/HotelServer.java` and `ApiHandler.java` |
+| `backend/app.py` | `src/main/java/com/book2me/HotelServer.java`, `ApiHandler.java`, and the feature handlers (`AuthenticationHandler`, `BookingHandler`, `PaymentHandler`, `AttendanceLeaveHandler`, `FeedbackTicketHandler`, `ScheduleStaffHandler`, and `InvoiceHandler`) |
 | `backend/database.json` and Flask `seed_database()` | `src/main/java/com/book2me/JsonStore.java` using JDBC, plus first-run demo seeding |
 | `uitm_hotel.sql` | Preserved as-is; `java_schema_additions.sql` supplies fields/tables missing from the original SQL |
 | `server.ts` and `frontend/src/db.ts` | Replaced by the Java HTTP API and JDBC store |
