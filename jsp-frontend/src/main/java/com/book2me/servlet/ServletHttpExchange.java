@@ -1,4 +1,4 @@
-package com.book2me;
+package com.book2me.servlet;
 
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;

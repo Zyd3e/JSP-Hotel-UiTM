@@ -84,13 +84,21 @@ The JSP frontend and servlet API run together at `http://127.0.0.1:8081/book2me-
 
 | Original project file(s) | Java project equivalent |
 | --- | --- |
-| `backend/app.py` | `jsp-frontend/src/main/java/com/book2me/Book2MeServlet.java`, `src/main/java/com/book2me/ApiHandler.java`, and the feature controllers |
+| `backend/app.py` | `jsp-frontend/src/main/java/com/book2me/servlet/Book2MeServlet.java`, `src/main/java/com/book2me/controller/ApiHandler.java`, and the feature controllers |
 | `backend/database.json` and Flask `seed_database()` | `src/main/java/com/book2me/JsonStore.java` using JDBC, plus first-run demo seeding |
 | `uitm_hotel.sql` | Preserved as-is; `java_schema_additions.sql` supplies fields/tables missing from the original SQL |
 | `server.ts` and `frontend/src/db.ts` | Replaced by the Java HTTP API and JDBC store |
 | `frontend/src/App.tsx`, `frontend/src/components/`, `frontend/src/assets/` | Retained as browser-side UI source; production files are under `src/main/resources/public/` |
 | `simulateFrontend/` and simulator hooks | Removed as requested |
 | Flask `requirements.txt` / `run.bat` / `run.sh` | Maven `pom.xml` and `com.book2me.HotelServer` |
+
+## Java package layout
+
+- `jsp-frontend/src/main/java/com/book2me/servlet/` contains `Book2MeServlet`, `Book2MeStartupListener`, and `ServletHttpExchange`.
+- `src/main/java/com/book2me/controller/` contains `ApiHandler`, `ApiController`, and the 12 feature controllers.
+- `src/main/java/com/book2me/da/customer/` contains customer data-access classes and booking date rules.
+- `src/main/java/com/book2me/` contains shared storage and the optional standalone `HotelServer`.
+- Separate `domain` and `model` packages have not been added; `JsonStore` currently exchanges map-based records with the DA classes.
 
 There are no Jinja templates in the archive; the original pages are React components.
 

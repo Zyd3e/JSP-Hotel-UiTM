@@ -1,4 +1,4 @@
-package com.book2me;
+package com.book2me.controller;
 
 import com.sun.net.httpserver.HttpExchange;
 import java.util.Map;

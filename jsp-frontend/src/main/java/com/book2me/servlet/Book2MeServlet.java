@@ -1,5 +1,8 @@
-package com.book2me;
+package com.book2me.servlet;
 
+import com.book2me.JsonStore;
+import com.book2me.controller.ApiHandler;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,6 +15,7 @@ import java.util.Map;
 
 /** Tomcat entry point for all Book2Me API requests. */
 public final class Book2MeServlet extends HttpServlet {
+    private static final ObjectMapper JSON = new ObjectMapper();
     private ApiHandler routes;
 
     @Override public void init() throws ServletException {
@@ -35,14 +39,14 @@ public final class Book2MeServlet extends HttpServlet {
             byte[] bodyBytes = request.getInputStream().readAllBytes();
             Object body = bodyBytes.length == 0
                     ? new LinkedHashMap<String, Object>()
-                    : JsonStore.JSON.readValue(bodyBytes, Object.class);
+                    : JSON.readValue(bodyBytes, Object.class);
             Map<String, Object> input = body instanceof Map<?, ?> map ? cast(map) : new LinkedHashMap<>();
             Object result = routes.route(exchange, path, input);
             if (result == null) return;
             Object[] resultParts = (Object[]) result;
             response.setStatus((Integer) resultParts[0]);
             response.setContentType("application/json; charset=utf-8");
-            JsonStore.JSON.writeValue(response.getOutputStream(), resultParts[1]);
+            JSON.writeValue(response.getOutputStream(), resultParts[1]);
         } catch (ApiHandler.HttpError error) {
             sendError(response, error.status, error.getMessage());
         } catch (Exception error) {
@@ -59,6 +63,6 @@ public final class Book2MeServlet extends HttpServlet {
         response.resetBuffer();
         response.setStatus(status);
         response.setContentType("application/json; charset=utf-8");
-        JsonStore.JSON.writeValue(response.getOutputStream(), JsonStore.map("error", message));
+        JSON.writeValue(response.getOutputStream(), Map.of("error", message));
     }
 }

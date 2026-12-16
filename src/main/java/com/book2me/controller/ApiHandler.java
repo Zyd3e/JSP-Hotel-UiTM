@@ -1,5 +1,6 @@
-package com.book2me;
+package com.book2me.controller;
 
+import com.book2me.JsonStore;
 import com.book2me.da.customer.BookingDateRules;
 import com.book2me.da.customer.CustomerAvailabilityDA;
 import com.book2me.da.customer.CustomerBookingsDA;
@@ -17,7 +18,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.*;
 
-final class ApiHandler implements HttpHandler {
+public final class ApiHandler implements HttpHandler {
     private static final TypeReference<LinkedHashMap<String, Object>> MAP_TYPE =
             new TypeReference<LinkedHashMap<String, Object>>() {};
     final JsonStore db;
@@ -28,7 +29,7 @@ final class ApiHandler implements HttpHandler {
     final CustomerFeedbackDA customerFeedbackDA;
     private final List<ApiController> controllers;
 
-    ApiHandler(JsonStore db) {
+    public ApiHandler(JsonStore db) {
         this.db = db;
         this.customerAvailabilityDA = new CustomerAvailabilityDA(db);
         this.customerBookingsDA = new CustomerBookingsDA(db);
@@ -68,7 +69,7 @@ final class ApiHandler implements HttpHandler {
         }
     }
 
-    Object route(HttpExchange x, String path, Map<String, Object> in) throws Exception {
+    public Object route(HttpExchange x, String path, Map<String, Object> in) throws Exception {
         String method = x.getRequestMethod().toUpperCase(Locale.ROOT);
         String[] parts = path.split("/");
         for (ApiController controller : controllers) {
@@ -162,7 +163,7 @@ final class ApiHandler implements HttpHandler {
         return customerBookingsDA.withDisplayStatuses(bookings);
     }
 
-    static String bookingDisplayStatus(Map<String, Object> booking, List<String> paymentStatuses, LocalDate today) {
+    public static String bookingDisplayStatus(Map<String, Object> booking, List<String> paymentStatuses, LocalDate today) {
         return CustomerBookingsDA.displayStatus(booking, paymentStatuses, today);
     }
 
@@ -554,7 +555,7 @@ final class ApiHandler implements HttpHandler {
     private static int minutes(String time) {
         String[] p = time.split(":"); return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
     }
-    static String next(String prefix, List<Map<String, Object>> rows) {
+    public static String next(String prefix, List<Map<String, Object>> rows) {
         return JsonStore.nextId(prefix, rows);
     }
     private static String text(Map<String, Object> map, String key) {
@@ -631,7 +632,7 @@ final class ApiHandler implements HttpHandler {
         if (!"HEAD".equalsIgnoreCase(x.getRequestMethod())) x.getResponseBody().write(bytes);
         x.close();
     }
-    static final class HttpError extends RuntimeException {
-        final int status; HttpError(int status, String message) { super(message); this.status = status; }
+    public static final class HttpError extends RuntimeException {
+        public final int status; HttpError(int status, String message) { super(message); this.status = status; }
     }
 }

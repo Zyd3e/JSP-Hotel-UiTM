@@ -9,7 +9,7 @@ import java.util.*;
 
 /** JDBC access to the existing UiTM hotel tables and the documented additions tables. */
 public final class JsonStore {
-    static final ObjectMapper JSON = new ObjectMapper();
+    public static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> OPTIONAL_COMPAT_COLUMNS = new HashSet<>(Arrays.asList(
             "checkOutDate", "totalPrice", "startShift", "endShift", "totalHours",
             "leaveStart", "leaveEnd", "attachment", "selfie"));

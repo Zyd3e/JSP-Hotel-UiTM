@@ -1,13 +1,14 @@
-package com.book2me;
+package com.book2me.servlet;
 
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
+import com.book2me.JsonStore;
 import java.io.InputStream;
 import java.util.Properties;
 
 /** Initializes the shared database store once when the JSP application starts. */
 public final class Book2MeStartupListener implements ServletContextListener {
-    static final String STORE_ATTRIBUTE = JsonStore.class.getName();
+    public static final String STORE_ATTRIBUTE = JsonStore.class.getName();
 
     @Override public void contextInitialized(ServletContextEvent event) {
         Properties settings = new Properties();

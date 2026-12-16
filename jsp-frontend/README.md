@@ -54,11 +54,11 @@ The servlet reads database settings from `src/main/webapp/WEB-INF/book2me-db.pro
 | `frontend/src/components/CustomDatePicker.tsx` | Date-picker markup in the JSP views and date-picker behavior in `assets/js/app.js` |
 | `frontend/src/index.css` and `frontend/dist/assets/index-C0vwQ1K9.css` | `assets/css/portal.css` (compiled CSS copied unchanged) |
 | `frontend/src/assets/Logo.png` and `frontend/src/assets/roomhalls/*` | `assets/images/` and `assets/roomhalls/` |
-| Existing `/api/*` calls | `Book2MeServlet.java`, `ApiHandler.java`, feature controllers, and the shared `JsonStore` |
+| Existing `/api/*` calls | `servlet/Book2MeServlet.java`, `controller/ApiHandler.java`, feature controllers, and the shared `JsonStore` |
 
 `index.jsp` forwards the root URL to `PortalServlet`. The portal JSP includes all five screen views; the browser controller switches screens without changing the displayed URL, matching the original app's single-page navigation model. `Book2MeServlet` handles browser API requests in Tomcat and delegates route matching to feature controllers, which call the existing DA classes through `ApiHandler`.
 
-The feature controllers are `AuthenticationController`, `AssetController`, `BookingController`, `PaymentController`, `AttendanceController`, `LeaveController`, `FeedbackController`, `TicketController`, `ScheduleController`, `StaffController`, `CustomerController`, and `InvoiceController`. They are in `src/main/java/com/book2me/`.
+The feature controllers are `AuthenticationController`, `AssetController`, `BookingController`, `PaymentController`, `AttendanceController`, `LeaveController`, `FeedbackController`, `TicketController`, `ScheduleController`, `StaffController`, `CustomerController`, and `InvoiceController`. They are in the `com.book2me.controller` package in the backend source tree.
 
 ## Known differences
 
