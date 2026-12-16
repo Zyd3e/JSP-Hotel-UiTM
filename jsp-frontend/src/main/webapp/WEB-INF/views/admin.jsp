@@ -5,7 +5,7 @@
     <div class="p-6 border-b border-slate-800 flex items-center justify-between">
       <div class="flex flex-col gap-1">
         <div class="flex items-center gap-1.5 mt-1">
-          <span class="text-[10px] uppercase tracking-wider text-indigo-400 font-semibold block">Admin Console</span>
+          <span class="text-[10px] uppercase tracking-wider text-indigo-400 font-semibold block">Admin</span>
         </div>
       </div>
       <button type="button" data-action="close-sidebar" class="p-1.5 hover:bg-slate-800 rounded-lg md:hidden text-slate-400 transition" aria-label="Close menu">

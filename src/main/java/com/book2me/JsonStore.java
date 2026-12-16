@@ -41,7 +41,17 @@ public final class JsonStore {
     public void initialize() {
         try (InputStream in = JsonStore.class.getClassLoader().getResourceAsStream("application.properties")) {
             if (in == null) throw new IllegalStateException("Missing classpath application.properties");
-            config.load(in);
+            Properties loaded = new Properties();
+            loaded.load(in);
+            initialize(loaded);
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot connect to MySQL: " + e.getMessage(), e);
+        }
+    }
+
+    public void initialize(Properties settings) {
+        try {
+            config.putAll(settings);
             jdbcUrl = "jdbc:mysql://" + required("db.host") + ":" + required("db.port") + "/"
                     + required("db.name") + "?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC"
                     + "&allowPublicKeyRetrieval=" + publicKeyRetrievalSetting();

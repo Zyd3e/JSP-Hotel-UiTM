@@ -26,13 +26,7 @@ final class ApiHandler implements HttpHandler {
     final CustomerPaymentsDA customerPaymentsDA;
     final CustomerProfileDA customerProfileDA;
     final CustomerFeedbackDA customerFeedbackDA;
-    private final AuthenticationHandler authenticationHandler;
-    private final BookingHandler bookingHandler;
-    private final PaymentHandler paymentHandler;
-    private final AttendanceLeaveHandler attendanceLeaveHandler;
-    private final FeedbackTicketHandler feedbackTicketHandler;
-    private final ScheduleStaffHandler scheduleStaffHandler;
-    private final InvoiceHandler invoiceHandler;
+    private final List<ApiController> controllers;
 
     ApiHandler(JsonStore db) {
         this.db = db;
@@ -41,13 +35,11 @@ final class ApiHandler implements HttpHandler {
         this.customerPaymentsDA = new CustomerPaymentsDA(db);
         this.customerProfileDA = new CustomerProfileDA(db);
         this.customerFeedbackDA = new CustomerFeedbackDA(db);
-        this.authenticationHandler = new AuthenticationHandler(this);
-        this.bookingHandler = new BookingHandler(this);
-        this.paymentHandler = new PaymentHandler(this);
-        this.attendanceLeaveHandler = new AttendanceLeaveHandler(this);
-        this.feedbackTicketHandler = new FeedbackTicketHandler(this);
-        this.scheduleStaffHandler = new ScheduleStaffHandler(this);
-        this.invoiceHandler = new InvoiceHandler(this);
+        this.controllers = Arrays.asList(
+                new AuthenticationController(this), new AssetController(this), new BookingController(this),
+                new PaymentController(this), new AttendanceController(this), new LeaveController(this),
+                new FeedbackController(this), new TicketController(this), new ScheduleController(this),
+                new StaffController(this), new CustomerController(this), new InvoiceController(this));
     }
 
     @Override public void handle(HttpExchange exchange) throws IOException {
@@ -79,14 +71,10 @@ final class ApiHandler implements HttpHandler {
     Object route(HttpExchange x, String path, Map<String, Object> in) throws Exception {
         String method = x.getRequestMethod().toUpperCase(Locale.ROOT);
         String[] parts = path.split("/");
-        Object result;
-        if ((result = authenticationHandler.handle(path, method, parts, x, in)) != null) return result;
-        if ((result = bookingHandler.handle(path, method, parts, x, in)) != null) return result;
-        if ((result = paymentHandler.handle(path, method, parts, x, in)) != null) return result;
-        if ((result = attendanceLeaveHandler.handle(path, method, parts, x, in)) != null) return result;
-        if ((result = feedbackTicketHandler.handle(path, method, parts, x, in)) != null) return result;
-        if ((result = scheduleStaffHandler.handle(path, method, parts, x, in)) != null) return result;
-        if ((result = invoiceHandler.handle(path, method, parts, x, in)) != null) return result;
+        for (ApiController controller : controllers) {
+            Object result = controller.handle(path, method, parts, x, in);
+            if (result != null) return result;
+        }
         throw new HttpError(404, "Not Found");
     }
 
@@ -643,7 +631,7 @@ final class ApiHandler implements HttpHandler {
         if (!"HEAD".equalsIgnoreCase(x.getRequestMethod())) x.getResponseBody().write(bytes);
         x.close();
     }
-    private static final class HttpError extends RuntimeException {
+    static final class HttpError extends RuntimeException {
         final int status; HttpError(int status, String message) { super(message); this.status = status; }
     }
 }
