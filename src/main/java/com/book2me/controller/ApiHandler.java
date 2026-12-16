@@ -1,6 +1,7 @@
 package com.book2me.controller;
 
 import com.book2me.JsonStore;
+import com.book2me.model.ModelRecord;
 import com.book2me.da.customer.BookingDateRules;
 import com.book2me.da.customer.CustomerAvailabilityDA;
 import com.book2me.da.customer.CustomerBookingsDA;
@@ -144,7 +145,7 @@ public final class ApiHandler implements HttpHandler {
     }
 
     Object customerBookings(String cust) {
-        return ok(customerBookingsDA.findForCustomer(cust));
+        return ok(modelRows(customerBookingsDA.findForCustomer(cust)));
     }
 
     List<Map<String, Object>> joinBookings() {
@@ -238,11 +239,11 @@ public final class ApiHandler implements HttpHandler {
         if (result.status() == CustomerPaymentsDA.PaymentCreation.Status.ALREADY_IN_PROGRESS)
             throw new HttpError(400, "A valid payment record is already in progress for this booking");
         return created(JsonStore.map("message", "Payment completed and transaction auto-verified successfully!",
-                "payment", result.payment()));
+                "payment", result.payment().toMap()));
     }
 
     Object customerPayments(String cust) {
-        return ok(customerPaymentsDA.findForCustomer(cust));
+        return ok(modelRows(customerPaymentsDA.findForCustomer(cust)));
     }
 
     List<Map<String, Object>> allPayments() {
@@ -378,7 +379,7 @@ public final class ApiHandler implements HttpHandler {
         if (result.status() == CustomerFeedbackDA.FeedbackSubmission.Status.ALREADY_REVIEWED)
             throw new HttpError(400, "Booking code '" + result.bookingId()
                     + "' has already submitted feedback! (Rule: 1 Booking = 1 Review)");
-        return created(JsonStore.map("message", "Feedback review submitted, thank you!", "feedback", result.feedback()));
+        return created(JsonStore.map("message", "Feedback review submitted, thank you!", "feedback", result.feedback().toMap()));
     }
 
     Object createTicket(Map<String, Object> in) {
@@ -485,11 +486,11 @@ public final class ApiHandler implements HttpHandler {
             throw new HttpError(404, "Customer not found");
         if (result.status() == CustomerProfileDA.ProfileUpdate.Status.EMAIL_TAKEN)
             throw new HttpError(400, "Email is already registered by another user");
-        return ok(JsonStore.map("message", "Profile updated successfully", "customer", result.customer()));
+        return ok(JsonStore.map("message", "Profile updated successfully", "customer", result.customer().toMap()));
     }
 
     Object customerInvoices(String cust) {
-        return ok(customerPaymentsDA.invoicesForCustomer(cust));
+        return ok(modelRows(customerPaymentsDA.invoicesForCustomer(cust)));
     }
 
     Object invoicePdf(HttpExchange x, String id) throws IOException {
@@ -573,6 +574,11 @@ public final class ApiHandler implements HttpHandler {
     }
     static List<Map<String, Object>> reversed(List<Map<String, Object>> source) {
         List<Map<String, Object>> result = new ArrayList<>(source); Collections.reverse(result); return result;
+    }
+    private static List<Map<String, Object>> modelRows(List<? extends ModelRecord> models) {
+        List<Map<String, Object>> rows = new ArrayList<>(models.size());
+        for (ModelRecord model : models) rows.add(model.toMap());
+        return rows;
     }
     static Object[] ok(Object value) { return new Object[]{200, value}; }
     static Object[] created(Object value) { return new Object[]{201, value}; }

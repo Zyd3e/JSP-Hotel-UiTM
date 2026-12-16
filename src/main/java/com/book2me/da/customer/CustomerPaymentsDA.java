@@ -1,6 +1,8 @@
 package com.book2me.da.customer;
 
 import com.book2me.JsonStore;
+import com.book2me.model.InvoiceModel;
+import com.book2me.model.PaymentModel;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,9 +19,9 @@ public final class CustomerPaymentsDA {
         this.store = store;
     }
 
-    public List<Map<String, Object>> findForCustomer(String customerId) {
+    public List<PaymentModel> findForCustomer(String customerId) {
         Map<String, Map<String, Object>> bookings = index(store.all("bookings"), "bookID");
-        List<Map<String, Object>> result = new ArrayList<>();
+        List<PaymentModel> result = new ArrayList<>();
         for (Map<String, Object> payment : store.all("payments")) {
             Map<String, Object> booking = bookings.get(text(payment, "bookID"));
             if (booking == null || !Objects.equals(booking.get("custID"), customerId)) continue;
@@ -28,18 +30,18 @@ public final class CustomerPaymentsDA {
             row.put("itemName", booking.get("itemName"));
             row.put("rate", booking.get("rate"));
             row.put("bookDate", booking.get("bookDate"));
-            result.add(row);
+            result.add(PaymentModel.fromMap(row));
         }
         Collections.reverse(result);
         return result;
     }
 
-    public List<Map<String, Object>> invoicesForCustomer(String customerId) {
+    public List<InvoiceModel> invoicesForCustomer(String customerId) {
         Map<String, Map<String, Object>> bookings = index(store.all("bookings"), "bookID");
-        List<Map<String, Object>> result = new ArrayList<>();
+        List<InvoiceModel> result = new ArrayList<>();
         for (Map<String, Object> invoice : store.all("invoices")) {
             Map<String, Object> booking = bookings.get(text(invoice, "bookID"));
-            if (booking != null && Objects.equals(booking.get("custID"), customerId)) result.add(invoice);
+            if (booking != null && Objects.equals(booking.get("custID"), customerId)) result.add(InvoiceModel.fromMap(invoice));
         }
         return result;
     }
@@ -84,7 +86,7 @@ public final class CustomerPaymentsDA {
                     "paymentMethod", method,
                     "bookID", bookingId), "invoiceID");
         }
-        return new PaymentCreation(PaymentCreation.Status.CREATED, payment);
+        return new PaymentCreation(PaymentCreation.Status.CREATED, PaymentModel.fromMap(payment));
     }
 
     private static Map<String, Map<String, Object>> index(List<Map<String, Object>> rows, String key) {
@@ -107,9 +109,9 @@ public final class CustomerPaymentsDA {
         }
 
         private final Status status;
-        private final Map<String, Object> payment;
+        private final PaymentModel payment;
 
-        private PaymentCreation(Status status, Map<String, Object> payment) {
+        private PaymentCreation(Status status, PaymentModel payment) {
             this.status = status;
             this.payment = payment;
         }
@@ -118,7 +120,7 @@ public final class CustomerPaymentsDA {
             return status;
         }
 
-        public Map<String, Object> payment() {
+        public PaymentModel payment() {
             return payment;
         }
     }

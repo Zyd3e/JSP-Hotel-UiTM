@@ -1,6 +1,7 @@
 package com.book2me.da.customer;
 
 import com.book2me.JsonStore;
+import com.book2me.model.BookingModel;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -18,12 +19,14 @@ public final class CustomerBookingsDA {
         this.store = store;
     }
 
-    public List<Map<String, Object>> findForCustomer(String customerId) {
+    public List<BookingModel> findForCustomer(String customerId) {
         List<Map<String, Object>> bookings = new ArrayList<>();
         for (Map<String, Object> booking : store.all("bookings")) {
             if (Objects.equals(booking.get("custID"), customerId)) bookings.add(booking);
         }
-        return withDisplayStatuses(bookings);
+        List<BookingModel> result = new ArrayList<>();
+        for (Map<String, Object> booking : withDisplayStatuses(bookings)) result.add(BookingModel.fromMap(booking));
+        return result;
     }
 
     public String nextBookingId() {

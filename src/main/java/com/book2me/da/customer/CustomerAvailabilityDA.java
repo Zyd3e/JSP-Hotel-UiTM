@@ -1,6 +1,8 @@
 package com.book2me.da.customer;
 
 import com.book2me.JsonStore;
+import com.book2me.model.HallModel;
+import com.book2me.model.RoomModel;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -17,7 +19,10 @@ public final class CustomerAvailabilityDA {
     }
 
     public Map<String, Object> allAssets() {
-        return JsonStore.map("rooms", store.all("rooms"), "halls", store.all("halls"));
+        List<Map<String, Object>> rooms = new ArrayList<>(), halls = new ArrayList<>();
+        for (Map<String, Object> room : store.all("rooms")) rooms.add(RoomModel.fromMap(room).toMap());
+        for (Map<String, Object> hall : store.all("halls")) halls.add(HallModel.fromMap(hall).toMap());
+        return JsonStore.map("rooms", rooms, "halls", halls);
     }
 
     public List<Map<String, Object>> search(String type, String start, String end) {
@@ -43,7 +48,7 @@ public final class CustomerAvailabilityDA {
         for (Map<String, Object> item : store.all(collection)) {
             Map<String, Object> result = new LinkedHashMap<>(item);
             result.put("isAvailable", !unavailableIds.contains(text(item, idKey)));
-            available.add(result);
+            available.add(room ? RoomModel.fromMap(result).toMap() : HallModel.fromMap(result).toMap());
         }
         return available;
     }

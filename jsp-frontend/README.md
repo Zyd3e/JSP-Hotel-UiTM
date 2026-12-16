@@ -58,7 +58,7 @@ The servlet reads database settings from `src/main/webapp/WEB-INF/book2me-db.pro
 
 `index.jsp` forwards the root URL to `PortalServlet`. The portal JSP includes all five screen views; the browser controller switches screens without changing the displayed URL, matching the original app's single-page navigation model. `Book2MeServlet` handles browser API requests in Tomcat and delegates route matching to feature controllers, which call the existing DA classes through `ApiHandler`.
 
-The feature controllers are `AuthenticationController`, `AssetController`, `BookingController`, `PaymentController`, `AttendanceController`, `LeaveController`, `FeedbackController`, `TicketController`, `ScheduleController`, `StaffController`, `CustomerController`, and `InvoiceController`. They are in the `com.book2me.controller` package in the backend source tree.
+The feature controllers are `AuthenticationController`, `AssetController`, `BookingController`, `PaymentController`, `AttendanceController`, `LeaveController`, `FeedbackController`, `TicketController`, `ScheduleController`, `StaffController`, `CustomerController`, and `InvoiceController`. They are in the `com.book2me.controller` package in the backend source tree. Typed record models are in `com.book2me.model`; the customer DA layer maps its booking, payment, invoice, customer, room, hall, and feedback results to those models.
 
 ## Known differences
 

@@ -96,9 +96,10 @@ The JSP frontend and servlet API run together at `http://127.0.0.1:8081/book2me-
 
 - `jsp-frontend/src/main/java/com/book2me/servlet/` contains `Book2MeServlet`, `Book2MeStartupListener`, and `ServletHttpExchange`.
 - `src/main/java/com/book2me/controller/` contains `ApiHandler`, `ApiController`, and the 12 feature controllers.
+- `src/main/java/com/book2me/model/` contains typed models for customers, bookings, payments, assets, staff operations, feedback, tickets, invoices, and logins.
 - `src/main/java/com/book2me/da/customer/` contains customer data-access classes and booking date rules.
 - `src/main/java/com/book2me/` contains shared storage and the optional standalone `HotelServer`.
-- Separate `domain` and `model` packages have not been added; `JsonStore` currently exchanges map-based records with the DA classes.
+- A separate `domain` package has not been added. `JsonStore` still uses map-based rows internally, while customer DA methods convert key results to typed models.
 
 There are no Jinja templates in the archive; the original pages are React components.
 

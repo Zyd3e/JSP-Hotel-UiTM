@@ -1,6 +1,7 @@
 package com.book2me.da.customer;
 
 import com.book2me.JsonStore;
+import com.book2me.model.CustomerModel;
 import java.util.Map;
 import java.util.Objects;
 
@@ -33,7 +34,7 @@ public final class CustomerProfileDA {
         customer.put("custName", name);
         customer.put("custPhone", phone);
         store.save("customers", customer, "custID");
-        return new ProfileUpdate(ProfileUpdate.Status.UPDATED, customer);
+        return new ProfileUpdate(ProfileUpdate.Status.UPDATED, CustomerModel.fromMap(customer));
     }
 
     private static String text(Map<String, Object> map, String key) {
@@ -53,9 +54,9 @@ public final class CustomerProfileDA {
         }
 
         private final Status status;
-        private final Map<String, Object> customer;
+        private final CustomerModel customer;
 
-        private ProfileUpdate(Status status, Map<String, Object> customer) {
+        private ProfileUpdate(Status status, CustomerModel customer) {
             this.status = status;
             this.customer = customer;
         }
@@ -64,7 +65,7 @@ public final class CustomerProfileDA {
             return status;
         }
 
-        public Map<String, Object> customer() {
+        public CustomerModel customer() {
             return customer;
         }
     }

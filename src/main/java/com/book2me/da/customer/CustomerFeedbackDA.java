@@ -1,6 +1,7 @@
 package com.book2me.da.customer;
 
 import com.book2me.JsonStore;
+import com.book2me.model.FeedbackModel;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -12,8 +13,9 @@ public final class CustomerFeedbackDA {
         this.store = store;
     }
 
-    public List<Map<String, Object>> newestFirst() {
-        List<Map<String, Object>> feedback = store.all("feedbacks");
+    public List<FeedbackModel> newestFirst() {
+        List<FeedbackModel> feedback = new java.util.ArrayList<>();
+        for (Map<String, Object> row : store.all("feedbacks")) feedback.add(FeedbackModel.fromMap(row));
         java.util.Collections.reverse(feedback);
         return feedback;
     }
@@ -46,7 +48,7 @@ public final class CustomerFeedbackDA {
                 "feedbackReview", review,
                 "bookID", normalizedId);
         store.add("feedbacks", feedback, "feedbackID");
-        return new FeedbackSubmission(FeedbackSubmission.Status.CREATED, normalizedId, feedback);
+        return new FeedbackSubmission(FeedbackSubmission.Status.CREATED, normalizedId, FeedbackModel.fromMap(feedback));
     }
 
     private static String text(Map<String, Object> map, String key) {
@@ -67,9 +69,9 @@ public final class CustomerFeedbackDA {
 
         private final Status status;
         private final String bookingId;
-        private final Map<String, Object> feedback;
+        private final FeedbackModel feedback;
 
-        private FeedbackSubmission(Status status, String bookingId, Map<String, Object> feedback) {
+        private FeedbackSubmission(Status status, String bookingId, FeedbackModel feedback) {
             this.status = status;
             this.bookingId = bookingId;
             this.feedback = feedback;
@@ -83,7 +85,7 @@ public final class CustomerFeedbackDA {
             return bookingId;
         }
 
-        public Map<String, Object> feedback() {
+        public FeedbackModel feedback() {
             return feedback;
         }
     }
