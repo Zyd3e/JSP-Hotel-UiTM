@@ -12,7 +12,7 @@ public final class JsonStore {
     public static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> OPTIONAL_COMPAT_COLUMNS = new HashSet<>(Arrays.asList(
             "checkOutDate", "totalPrice", "startShift", "endShift", "totalHours",
-            "leaveStart", "leaveEnd", "attachment", "selfie"));
+            "leaveStart", "leaveEnd", "attachment", "selfie", "receipt"));
     private static final Map<String, Spec> SPECS = new HashMap<>();
     static {
         spec("logins", "logins", "userID", "userID userName userPassword userRole");
@@ -22,7 +22,7 @@ public final class JsonStore {
         spec("rooms", "rooms", "roomID", "roomID numGuest type");
         spec("halls", "halls", "hallID", "hallID capacity name");
         spec("bookings", "bookings", "bookID", "bookID bookDate checkOutDate checkInTime checkOutTime bookStatus cancellationReason bookType rate totalPrice custID itemId itemName createdAt");
-        spec("payments", "payments", "paymentID", "paymentID bookID paymentDate paymentStatus paymentMethod cancellationDate refundDate refundAmount");
+        spec("payments", "payments", "paymentID", "paymentID bookID paymentDate paymentStatus paymentMethod cancellationDate refundDate refundAmount receipt");
         spec("invoices", "invoices", "invoiceID", "invoiceID bookID invoiceDate description paymentMethod");
         spec("feedbacks", "feedbacks", "feedbackID", "feedbackID custID custName feedbackDate feedbackReview bookID");
         spec("schedules", "schedules", "scheduleID", "scheduleID shiftTime shiftType staffID staffName date startShift endShift totalHours");
@@ -85,6 +85,7 @@ public final class JsonStore {
             ensurePaymentColumn(c, "cancellationDate", "DATE NULL");
             ensurePaymentColumn(c, "refundDate", "DATE NULL");
             ensurePaymentColumn(c, "refundAmount", "DECIMAL(10,2) NULL");
+            ensurePaymentColumn(c, "receipt", "LONGTEXT NULL");
         }
     }
 
@@ -250,11 +251,17 @@ public final class JsonStore {
             }
         } catch (Exception e) { throw new IllegalStateException(e.getMessage(), e); }
         if ("bookings".equals(collection)) {
+            Set<Object> submitted = new HashSet<>();
+            for (Map<String, Object> payment : all("payments")) {
+                if ("pending".equals(payment.get("paymentStatus")) || "verified".equals(payment.get("paymentStatus")))
+                    submitted.add(payment.get("bookID"));
+            }
             long cutoff = System.currentTimeMillis() - 300_000L;
             Iterator<Map<String, Object>> it = rows.iterator();
             while (it.hasNext()) {
                 Map<String, Object> row = it.next();
                 if (!"pending_payment".equals(row.get("bookStatus")) || row.get("createdAt") == null) continue;
+                if (submitted.contains(row.get("bookID"))) continue;
                 LocalDateTime created;
                 try {
                     created = LocalDateTime.parse(String.valueOf(row.get("createdAt")));
@@ -263,13 +270,25 @@ public final class JsonStore {
                     continue;
                 }
                 if (created.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() < cutoff) {
-                    row.put("bookStatus", "cancelled");
-                    row.put("cancellationReason", "timeout");
-                    save(collection, row, "bookID");
+                    if (expirePendingBooking(String.valueOf(row.get("bookID")))) {
+                        row.put("bookStatus", "cancelled");
+                        row.put("cancellationReason", "timeout");
+                    }
                 }
             }
         }
         return rows;
+    }
+
+    private boolean expirePendingBooking(String bookingId) {
+        try (Connection c = connection(); PreparedStatement p = c.prepareStatement(
+                "UPDATE `bookings` SET `bookStatus`='cancelled', `cancellationReason`='timeout' " +
+                "WHERE `bookID`=? AND `bookStatus`='pending_payment' AND NOT EXISTS " +
+                "(SELECT 1 FROM `payments` WHERE `payments`.`bookID`=`bookings`.`bookID` " +
+                "AND `paymentStatus` IN ('pending','verified'))")) {
+            p.setString(1, bookingId);
+            return p.executeUpdate() == 1;
+        } catch (SQLException e) { throw new IllegalStateException(e.getMessage(), e); }
     }
 
     public void add(String collection, Map<String, Object> row, String idKey) {

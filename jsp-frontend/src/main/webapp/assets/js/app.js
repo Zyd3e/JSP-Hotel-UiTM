@@ -42,6 +42,8 @@
   let customerHoldSeconds = 300;
   let customerHoldTimer = null;
   let customerHoldActive = false;
+  let paymentReceiptFile = null;
+  let paymentReceiptPreviewUrl = null;
   const staffCalendarMonths = { schedule: new Date(), attendance: new Date() };
   const navigate = (screen) => {
     if (!['landing', 'auth', 'customer', 'staff', 'admin'].includes(screen)) screen = 'landing';
@@ -110,6 +112,9 @@
     target.classList.add(kind === 'error' ? 'text-red-700' : 'text-emerald-800');
   };
   const getNotice = (form, kind = 'error') => {
+    if (form.dataset.action === 'submit-payment' && kind === 'error') {
+      return document.getElementById('payment-form-error');
+    }
     if (app.dataset.screen === 'staff') {
       return document.getElementById(kind === 'success' ? 'staff-success' : 'staff-error');
     }
@@ -127,6 +132,39 @@
     }
     return form.querySelector('[data-notice]') || document.querySelector('[data-global-notice]');
   };
+
+  function receiptMime(file) {
+    if (!file) return '';
+    if (['image/png', 'image/jpeg'].includes(file.type)) return file.type;
+    if (!file.type && /\.png$/i.test(file.name)) return 'image/png';
+    if (!file.type && /\.jpe?g$/i.test(file.name)) return 'image/jpeg';
+    return '';
+  }
+
+  function setPaymentReceipt(file) {
+    if (paymentReceiptPreviewUrl) URL.revokeObjectURL(paymentReceiptPreviewUrl);
+    paymentReceiptPreviewUrl = null;
+    paymentReceiptFile = null;
+    const preview = document.getElementById('payment-receipt-preview');
+    const thumbnail = document.getElementById('payment-receipt-thumbnail');
+    const error = document.getElementById('payment-form-error');
+    if (preview) preview.hidden = true;
+    thumbnail?.removeAttribute('src');
+    if (error) { error.hidden = true; error.textContent = ''; }
+    if (!file) return;
+    if (!receiptMime(file) || file.size > 3 * 1024 * 1024) {
+      showMessage(error, 'Choose a PNG or JPEG receipt up to 3 MB.', 'error');
+      return;
+    }
+    paymentReceiptFile = file;
+    paymentReceiptPreviewUrl = URL.createObjectURL(file);
+    if (thumbnail) thumbnail.src = paymentReceiptPreviewUrl;
+    const name = document.getElementById('payment-receipt-name');
+    const size = document.getElementById('payment-receipt-size');
+    if (name) name.textContent = file.name;
+    if (size) size.textContent = `${Math.max(1, Math.round(file.size / 1024))} KB · Ready to submit`;
+    if (preview) preview.hidden = false;
+  }
 
   const apiUrl = (url) => url.startsWith('/api/') ? `${contextPath}${url}` : url;
   async function request(url, options = {}) {
@@ -156,6 +194,7 @@
   async function submitJsonForm(form) {
     const action = form.dataset.action;
     if (action === 'update-profile' && form.dataset.profileEditing !== 'true') return;
+    if (form.dataset.submitting === 'true') return;
     const notice = getNotice(form, 'error');
     const values = formObject(form);
     if (action === 'apply-leave' && profile?.staffID) values.staffID = profile.staffID;
@@ -163,8 +202,27 @@
       values.custID = profile.custID;
     }
     const button = form.querySelector('[type="submit"]');
+    form.dataset.submitting = 'true';
     if (button) button.disabled = true;
     try {
+      if (action === 'submit-payment') {
+        values.bookID = form.dataset.bookingId || customerSelectedBooking?.bookID || '';
+        values.paymentMethod = 'DuitNow QR';
+        if (!values.bookID) throw new Error('No booking is selected. Close this window and open Pay Now from your booking.');
+        if (!paymentReceiptFile && form.elements.receiptFile?.files?.[0]) {
+          setPaymentReceipt(form.elements.receiptFile.files[0]);
+        }
+        const file = paymentReceiptFile;
+        if (!file) throw new Error('Choose a PNG or JPEG receipt up to 3 MB before submitting.');
+        if (button) button.textContent = 'Submitting…';
+        if (notice) { notice.hidden = true; notice.textContent = ''; }
+        values.receipt = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(`data:${receiptMime(file)};base64,${String(reader.result).split(',')[1]}`);
+          reader.onerror = () => reject(new Error('Could not read the receipt.'));
+          reader.readAsDataURL(file);
+        });
+      }
       if (action === 'apply-leave') {
         if (!values.leaveReason?.trim() || !values.leaveStartDate || !values.leaveEndDate || !values.leaveType) {
           throw new Error('Incomplete Information');
@@ -262,7 +320,9 @@
         customerHoldActive = false;
         customerSelectedBooking = null;
         document.getElementById('payment-modal').hidden = true;
-        setCustomerNotice('Payment completed successfully! Your booking status has been updated to Confirmed.');
+        form.reset();
+        setPaymentReceipt(null);
+        setCustomerNotice('Receipt submitted. Your payment is pending admin verification.');
         await initializeCustomerPortal();
       }
       if (action === 'submit-feedback' && app.dataset.screen === 'customer') {
@@ -306,6 +366,8 @@
       }
       showMessage(notice, message, 'error');
     } finally {
+      delete form.dataset.submitting;
+      if (action === 'submit-payment' && button) button.textContent = 'Submit Payment';
       if (button) button.disabled = false;
     }
   }
@@ -746,12 +808,16 @@
       absent: 'bg-rose-50 text-rose-700'
     };
     const normalized = String(status || 'pending');
-    return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${styles[normalized] || 'bg-slate-100 text-slate-600'}">${escapeHtml(normalized.replaceAll('_', ' '))}</span>`;
+    const label = normalized === 'forfeited' ? 'Timeout' : normalized.replaceAll('_', ' ');
+    return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${styles[normalized] || 'bg-slate-100 text-slate-600'}">${escapeHtml(label)}</span>`;
   }
 
   function bookingStatusBadge(status) {
     const labels = {
       pending_payment: 'Pending Payment',
+      payment_pending: 'Pending Verification',
+      payment_rejected: 'Payment Rejected',
+      payment_verified: 'Payment Verified',
       verified: 'Confirmed',
       paid: 'Confirmed',
       confirmed: 'Confirmed',
@@ -767,6 +833,9 @@
     };
     const styles = {
       pending_payment: 'bg-amber-50 text-amber-700',
+      payment_pending: 'bg-amber-50 text-amber-700',
+      payment_rejected: 'bg-rose-50 text-rose-700',
+      payment_verified: 'bg-emerald-50 text-emerald-700',
       verified: 'bg-emerald-50 text-emerald-700',
       paid: 'bg-emerald-50 text-emerald-700',
       confirmed: 'bg-emerald-50 text-emerald-700',
@@ -971,12 +1040,16 @@
       });
       setAdminMessage(result.message || successText, 'success');
       await initializeAdminPortal();
+      return true;
     } catch (error) {
       setAdminMessage(error.message || 'The requested change could not be saved.', 'error');
+      return false;
     }
   }
 
   function showAdminPayment(paymentId) {
+    const actionError = document.getElementById('admin-payment-action-error');
+    if (actionError) { actionError.hidden = true; actionError.textContent = ''; }
     selectedPayment = adminData.payments.find((payment) => String(payment.paymentID) === String(paymentId));
     if (!selectedPayment) return;
     const values = {
@@ -995,9 +1068,17 @@
     });
     const remarks = document.getElementById('admin-payment-detail-remarks-host');
     remarks?.classList.toggle('hidden', !selectedPayment.remarks);
+    const receipt = document.getElementById('admin-payment-receipt');
+    const receiptHost = document.getElementById('admin-payment-receipt-host');
+    const hasReceipt = /^data:image\/(png|jpeg);base64,/.test(selectedPayment.receipt || '');
+    if (receipt) {
+      if (hasReceipt) receipt.src = selectedPayment.receipt;
+      else receipt.removeAttribute('src');
+    }
+    receiptHost?.classList.toggle('hidden', !hasReceipt);
     const status = document.getElementById('admin-payment-detail-status');
     if (status) {
-      status.textContent = String(selectedPayment.paymentStatus || 'pending');
+      status.textContent = selectedPayment.paymentStatus === 'forfeited' ? 'Timeout' : String(selectedPayment.paymentStatus || 'pending');
       status.className = `inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${selectedPayment.paymentStatus === 'verified' ? 'bg-emerald-50 text-emerald-700' : selectedPayment.paymentStatus === 'rejected' ? 'bg-rose-50 text-rose-700' : 'bg-amber-100 text-amber-700'}`;
     }
     document.getElementById('admin-payment-detail-actions')?.classList.toggle('hidden', selectedPayment.paymentStatus !== 'pending');
@@ -1044,10 +1125,14 @@
           return true;
         }
       }
-      await adminMutation(`/api/payments/${encodeURIComponent(selectedPayment.paymentID)}/verify`, 'PATCH',
+      const saved = await adminMutation(`/api/payments/${encodeURIComponent(selectedPayment.paymentID)}/verify`, 'PATCH',
         { status: action === 'approve-payment' ? 'verified' : 'rejected', reason },
         action === 'approve-payment' ? 'Payment verified successfully.' : 'Payment rejected successfully.');
-      document.getElementById('admin-payment-detail-modal')?.classList.add('hidden');
+      if (saved) document.getElementById('admin-payment-detail-modal')?.classList.add('hidden');
+      else {
+        const error = document.getElementById('admin-payment-action-error');
+        if (error) { error.textContent = document.getElementById('admin-error')?.textContent || 'Could not save the payment decision.'; error.hidden = false; }
+      }
     } else if (action === 'request-cancel-booking') {
       const actions = document.querySelector(`[data-booking-actions="${CSS.escape(bookingId || '')}"]`);
       const template = document.getElementById('admin-booking-cancel-template');
@@ -1215,7 +1300,7 @@
       timeout: 'Timeout',
       cancelled: 'Cancelled',
       refunded: 'Refunded',
-      forfeited: 'No Refund'
+      forfeited: 'Timeout'
     };
     const styles = {
       verified: 'bg-emerald-50 text-emerald-700',
@@ -1287,6 +1372,12 @@
   function customerIsPast(booking) {
     const end = booking.checkOutDate || booking.bookDate;
     return Boolean(end) && end < new Date().toISOString().slice(0, 10);
+  }
+
+  function customerBookingInProgress(booking) {
+    const awaitingReview = booking.cancellationReason === 'timeout'
+      && ['payment_pending', 'payment_rejected'].includes(booking.displayStatus);
+    return (booking.bookStatus !== 'cancelled' || awaitingReview) && !customerIsPast(booking);
   }
 
   function customerCanCancel(booking) {
@@ -1452,7 +1543,7 @@
   function renderCustomerBookings() {
     const activeList = document.getElementById('active-bookings-list');
     const activeEmpty = document.getElementById('active-bookings-empty');
-    const active = customerBookings.filter((booking) => booking.bookStatus !== 'cancelled' && !customerIsPast(booking));
+    const active = customerBookings.filter(customerBookingInProgress);
     if (activeList && activeEmpty) {
       activeList.innerHTML = '';
       activeEmpty.hidden = active.length > 0;
@@ -1476,14 +1567,14 @@
         card.querySelectorAll('[data-action="view-booking"], [data-action="open-payment"]').forEach((button) => {
           button.dataset.bookingId = booking.bookID;
         });
-        if (booking.bookStatus !== 'pending_payment') card.querySelector('[data-action="open-payment"]')?.remove();
+        if (booking.bookStatus !== 'pending_payment' || booking.displayStatus === 'payment_pending') card.querySelector('[data-action="open-payment"]')?.remove();
         activeList.appendChild(card);
       });
     }
 
     const pastList = document.getElementById('past-bookings-list');
     const pastEmpty = document.getElementById('past-bookings-empty');
-    const past = customerBookings.filter((booking) => booking.bookStatus === 'cancelled' || customerIsPast(booking));
+    const past = customerBookings.filter((booking) => !customerBookingInProgress(booking));
     if (pastList && pastEmpty) {
       pastList.innerHTML = '';
       pastEmpty.hidden = past.length > 0;
@@ -1790,6 +1881,7 @@
 
   function startCustomerHoldTimer() {
     window.clearInterval(customerHoldTimer);
+    const holdBookingId = customerSelectedBooking?.bookID;
     customerHoldTimer = window.setInterval(async () => {
       customerHoldSeconds -= 1;
       renderCustomerBookings();
@@ -1798,21 +1890,15 @@
       if (customerHoldSeconds <= 0) {
         window.clearInterval(customerHoldTimer);
         customerHoldActive = false;
-        if (customerSelectedBooking) {
-          try {
-            await request(`/api/bookings/${encodeURIComponent(customerSelectedBooking.bookID)}/status`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'cancelled', cancellationReason: 'timeout' })
-            });
-            await initializeCustomerPortal();
-          } catch (error) {
-            setCustomerNotice(error.message || 'Could not cancel expired reservation.', 'error');
+        await initializeCustomerPortal();
+        const booking = customerBookings.find((item) => item.bookID === holdBookingId);
+        if (booking?.displayStatus === 'timed_out') {
+          if (customerSelectedBooking?.bookID === holdBookingId) {
+            customerSelectedBooking = null;
+            document.getElementById('payment-modal').hidden = true;
           }
+          setCustomerNotice('The reservation hold has expired.', 'error');
         }
-        customerSelectedBooking = null;
-        document.getElementById('payment-modal').hidden = true;
-        setCustomerNotice('Session Timeout - Your 5 minutes reservation hold has expired and the booking has been cancelled.', 'error');
       }
     }, 1000);
   }
@@ -1821,6 +1907,15 @@
     const booking = customerBookings.find((item) => String(item.bookID) === String(bookingId));
     if (!booking) return;
     customerSelectedBooking = booking;
+    const invoice = customerInvoices.find((entry) => entry.bookID === booking.bookID);
+    document.getElementById('payment-invoice-id').textContent = invoice?.invoiceID || invoice?.invoiveID || booking.bookID;
+    const invoiceDownload = document.getElementById('payment-invoice-download');
+    const invoiceId = invoice?.invoiceID || invoice?.invoiveID || booking.bookID;
+    invoiceDownload.href = apiUrl(`/api/invoices/${encodeURIComponent(invoiceId)}/download`);
+    invoiceDownload.download = `${invoice?.invoiceID || `INV-${booking.bookID}`}.pdf`;
+    document.getElementById('payment-form').reset();
+    document.getElementById('payment-form').dataset.bookingId = booking.bookID;
+    setPaymentReceipt(null);
     document.getElementById('payment-item-name').textContent = booking.itemName;
     document.getElementById('payment-booking-id').textContent = booking.bookID;
     document.getElementById('payment-bookID').value = booking.bookID;
@@ -1850,7 +1945,7 @@
     const operation = document.querySelector('#booking-detail-modal [data-action="proceed-payment"]');
     const cancel = document.querySelector('#booking-detail-modal [data-action="cancel-customer-booking"]');
     const noOperations = document.querySelector('#booking-detail-modal [data-field="no-operations"]');
-    const canPay = booking.bookStatus === 'pending_payment';
+    const canPay = booking.bookStatus === 'pending_payment' && booking.displayStatus !== 'payment_pending';
     const canCancel = customerCanCancel(booking);
     if (operation) { operation.dataset.bookingId = booking.bookID; operation.hidden = !canPay; }
     if (cancel) { cancel.dataset.bookingId = booking.bookID; cancel.hidden = !canCancel; }
@@ -1997,6 +2092,8 @@
       document.getElementById('booking-detail-modal').hidden = true;
     } else if (action === 'close-payment') {
       document.getElementById('payment-modal').hidden = true;
+      document.getElementById('payment-form')?.reset();
+      setPaymentReceipt(null);
     } else if (action === 'open-payment-detail') {
       showCustomerPaymentDetail(element.dataset.paymentId);
     } else if (action === 'close-payment-detail') {
@@ -2121,6 +2218,34 @@
     return true;
   }
 
+  document.addEventListener('change', (event) => {
+    if (event.target.id !== 'payment-receipt') return;
+    setPaymentReceipt(event.target.files?.[0] || null);
+    if (!paymentReceiptFile) event.target.value = '';
+  });
+
+  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((type) => {
+    document.addEventListener(type, (event) => {
+      const picker = event.target.closest?.('#payment-receipt-picker');
+      if (!picker) return;
+      event.preventDefault();
+      if (type === 'dragenter' || type === 'dragover') picker.classList.add('is-dragging');
+      if (type === 'dragleave' && !picker.contains(event.relatedTarget)) picker.classList.remove('is-dragging');
+      if (type === 'drop') {
+        picker.classList.remove('is-dragging');
+        const input = document.getElementById('payment-receipt');
+        if (input) input.value = '';
+        setPaymentReceipt(event.dataTransfer?.files?.[0] || null);
+      }
+    });
+  });
+
+  document.getElementById('payment-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    submitJsonForm(event.currentTarget);
+  });
+
   document.addEventListener('submit', (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
@@ -2146,6 +2271,12 @@
   });
 
   document.addEventListener('click', async (event) => {
+    if (event.target.closest('#payment-receipt-remove')) {
+      const input = document.getElementById('payment-receipt');
+      if (input) input.value = '';
+      setPaymentReceipt(null);
+      return;
+    }
     const screenLink = event.target.closest('[data-screen]');
     if (screenLink && screenLink !== app) {
       event.preventDefault();

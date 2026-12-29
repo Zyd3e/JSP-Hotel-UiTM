@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,7 +59,9 @@ public final class CustomerBookingsDA {
 
     public List<Map<String, Object>> withDisplayStatuses(List<Map<String, Object>> bookings) {
         Map<String, List<String>> paymentStatuses = new HashMap<>();
-        for (Map<String, Object> payment : store.all("payments")) {
+        List<Map<String, Object>> payments = store.all("payments");
+        payments.sort(Comparator.comparingLong(payment -> paymentSequence(text(payment, "paymentID"))));
+        for (Map<String, Object> payment : payments) {
             paymentStatuses.computeIfAbsent(text(payment, "bookID"), ignored -> new ArrayList<>())
                     .add(text(payment, "paymentStatus"));
         }
@@ -74,6 +77,10 @@ public final class CustomerBookingsDA {
     public static String displayStatus(Map<String, Object> booking, List<String> paymentStatuses, LocalDate today) {
         String status = text(booking, "bookStatus");
         String cancellationReason = text(booking, "cancellationReason");
+        String latestPayment = paymentStatuses.isEmpty() ? null : paymentStatuses.get(paymentStatuses.size() - 1);
+        boolean timeout = "timeout".equals(cancellationReason) || "timed_out".equals(status);
+        if ("rejected".equals(latestPayment) && (!"cancelled".equals(status) || timeout)) return "payment_rejected";
+        if ("pending".equals(latestPayment) && ("pending_payment".equals(status) || timeout)) return "payment_pending";
         if ("cancelled".equals(status) || "timed_out".equals(status)) {
             if ("timeout".equals(cancellationReason) || paymentStatuses.contains("timeout")) return "timed_out";
             if (paymentStatuses.contains("refunded")) return "cancelled_refunded";
@@ -94,9 +101,15 @@ public final class CustomerBookingsDA {
             } catch (RuntimeException ignored) {
                 return status;
             }
-            return "confirmed";
+            return "payment_verified";
         }
         return status;
+    }
+
+    private static long paymentSequence(String id) {
+        if (id == null) return -1;
+        try { return Long.parseLong(id.replaceFirst("^\\D+", "")); }
+        catch (NumberFormatException ignored) { return -1; }
     }
 
     private static String text(Map<String, Object> map, String key) {

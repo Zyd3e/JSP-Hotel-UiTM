@@ -46,7 +46,7 @@ public final class CustomerPaymentsDA {
         return result;
     }
 
-    public PaymentCreation create(String bookingId, String method) {
+    public PaymentCreation create(String bookingId, String method, String receipt) {
         Map<String, Object> booking = store.find("bookings", "bookID", bookingId);
         if (booking == null) return new PaymentCreation(PaymentCreation.Status.BOOKING_NOT_FOUND, null);
         if (!"pending_payment".equals(booking.get("bookStatus"))) {
@@ -61,16 +61,19 @@ public final class CustomerPaymentsDA {
             }
         }
 
-        booking.put("bookStatus", "verified");
-        store.save("bookings", booking, "bookID");
         Map<String, Object> payment = JsonStore.map(
                 "paymentID", JsonStore.nextId("P", payments),
                 "bookID", bookingId,
                 "paymentDate", LocalDate.now().toString(),
-                "paymentStatus", "verified",
-                "paymentMethod", method);
+                "paymentStatus", "pending",
+                "paymentMethod", method,
+                "receipt", receipt);
         store.add("payments", payment, "paymentID");
+        ensureInvoice(bookingId);
+        return new PaymentCreation(PaymentCreation.Status.CREATED, PaymentModel.fromMap(payment));
+    }
 
+    public void ensureInvoice(String bookingId) {
         List<Map<String, Object>> invoices = store.all("invoices");
         boolean invoiceExists = false;
         for (Map<String, Object> invoice : invoices) {
@@ -82,11 +85,10 @@ public final class CustomerPaymentsDA {
                     "invoiveID", invoiceId,
                     "invoiceID", invoiceId,
                     "invoiceDate", LocalDate.now().toString(),
-                    "description", "Invoice for Booking " + bookingId + " (" + method + ")",
-                    "paymentMethod", method,
+                    "description", "Invoice for Booking " + bookingId,
+                    "paymentMethod", "DuitNow QR",
                     "bookID", bookingId), "invoiceID");
         }
-        return new PaymentCreation(PaymentCreation.Status.CREATED, PaymentModel.fromMap(payment));
     }
 
     private static Map<String, Map<String, Object>> index(List<Map<String, Object>> rows, String key) {

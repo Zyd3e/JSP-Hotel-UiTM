@@ -27,7 +27,7 @@
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Manage Bookings</span>
       </button>
       <button type="button" data-tab="payments" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer transition-all text-slate-400 hover:text-white hover:bg-slate-900/65">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span>View Payments</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span>Verify Payment</span>
       </button>
       <button type="button" data-tab="shifts" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer transition-all text-slate-400 hover:text-white hover:bg-slate-900/65">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18"/></svg><span>Duty Scheduling</span>
@@ -160,7 +160,7 @@
         <div>
           <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <h3 class="font-sans text-lg font-bold text-slate-800 flex items-center gap-2">
-              <svg class="w-5 h-5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg> Guest Invoice Payments List
+              <svg class="w-5 h-5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg> Verify Payment
             </h3>
             <div class="relative w-full sm:w-72">
               <input id="admin-payment-search" name="paymentSearch" type="search" data-search="payments" placeholder="Search payments &amp; invoices..." class="w-full px-3.5 py-2 pl-9 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-medium text-slate-800 placeholder-slate-400 bg-white shadow-sm">
@@ -412,7 +412,7 @@
   </div>
 
   <div id="admin-selfie-lightbox" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="admin-selfie-title">
-    <div class="bg-white rounded-2xl overflow-hidden shadow-2xl max-w-md w-full border border-slate-100 animate-in fade-in zoom-in duration-200">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-100 animate-in fade-in zoom-in duration-200" style="max-height:90vh;overflow-y:auto">
       <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
         <h4 id="admin-selfie-title" class="font-sans font-bold text-slate-800 text-sm flex items-center gap-2"><svg class="w-4 h-4 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h-4l-2 3H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-4z"/><circle cx="12" cy="13" r="3"/></svg> Clock-in Verification Selfie</h4>
         <button type="button" data-action="close-selfie-lightbox" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer" aria-label="Close"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
@@ -436,12 +436,12 @@
   </div>
 
   <div id="admin-payment-detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="admin-payment-detail-title">
-    <div class="bg-white rounded-2xl overflow-hidden shadow-2xl max-w-md w-full border border-slate-100 animate-in fade-in zoom-in duration-200">
-      <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-100" style="display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem)">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50" style="flex-shrink:0">
         <h4 id="admin-payment-detail-title" class="font-sans font-bold text-slate-800 text-sm flex items-center gap-2"><svg class="w-4 h-4 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg> Transaction Detail</h4>
         <button type="button" data-action="close-payment-detail" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer" aria-label="Close"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
       </div>
-      <div id="admin-payment-detail-content" class="p-6 space-y-4">
+      <div id="admin-payment-detail-content" class="p-6 space-y-4" style="min-height:0;overflow-y:auto;overscroll-behavior:contain" tabindex="0" aria-label="Payment details">
         <div class="space-y-2.5 text-xs">
           <div class="flex justify-between border-b border-slate-50 pb-1.5"><span class="text-slate-500 font-bold">Payment ID:</span><span id="admin-payment-detail-id" class="font-mono font-bold text-slate-800"></span></div>
           <div class="flex justify-between border-b border-slate-50 pb-1.5"><span class="text-slate-500 font-bold">Booking ID:</span><span id="admin-payment-detail-booking" class="font-mono text-indigo-600 font-semibold"></span></div>
@@ -451,15 +451,19 @@
           <div class="flex justify-between border-b border-slate-50 pb-1.5"><span class="text-slate-500 font-bold">Transaction Date:</span><span id="admin-payment-detail-date" class="font-semibold text-slate-700"></span></div>
           <div class="flex justify-between border-b border-slate-50 pb-1.5"><span class="text-slate-500 font-bold">Payment Method:</span><span id="admin-payment-detail-method" class="font-semibold text-slate-800"></span></div>
           <div id="admin-payment-detail-remarks-host" class="hidden"><span class="text-slate-500 font-bold">Remarks:</span><p id="admin-payment-detail-remarks" class="p-2 bg-slate-50 text-slate-700 text-[11px] leading-relaxed rounded-lg font-medium border border-slate-100"></p></div>
+          <div id="admin-payment-receipt-host" class="hidden">
+            <p class="text-slate-500 font-bold mb-2">Customer Receipt</p>
+            <img id="admin-payment-receipt" alt="Customer payment receipt" style="display:block;max-width:100%;max-height:240px;object-fit:contain">
+          </div>
           <div class="flex justify-between items-center pt-3 border-t border-slate-100"><span class="text-slate-500 font-bold">Current Status:</span><span id="admin-payment-detail-status" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold"></span></div>
         </div>
       </div>
-      <div class="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50 gap-3">
+      <div class="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50 gap-3" style="flex-shrink:0;flex-wrap:wrap">
+        <p id="admin-payment-action-error" role="alert" class="text-xs font-semibold text-rose-700" style="width:100%" hidden></p>
         <div id="admin-payment-detail-actions" class="flex items-center gap-2 w-full">
-          <button type="button" data-action="approve-payment" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-xs cursor-pointer text-center">Approve</button>
+          <button type="button" data-action="approve-payment" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-xs cursor-pointer text-center">Verify</button>
           <button type="button" data-action="reject-payment" data-prompt="Enter payment rejection &amp; booking cancellation reason:" data-required-message="A cancellation reason is required to reject the payment." class="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition shadow-xs cursor-pointer text-center">Reject</button>
         </div>
-        <button type="button" data-action="close-payment-detail" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-xl text-xs transition cursor-pointer shrink-0">Close</button>
       </div>
     </div>
   </div>

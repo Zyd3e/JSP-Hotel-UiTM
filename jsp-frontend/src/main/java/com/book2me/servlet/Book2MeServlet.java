@@ -42,7 +42,7 @@ public final class Book2MeServlet extends HttpServlet {
                     : JSON.readValue(bodyBytes, Object.class);
             Map<String, Object> input = body instanceof Map<?, ?> map ? cast(map) : new LinkedHashMap<>();
             Object result = routes.route(exchange, path, input);
-            if (result == null) return;
+            if (result == null || result == ApiHandler.RESPONSE_SENT) return;
             Object[] resultParts = (Object[]) result;
             response.setStatus((Integer) resultParts[0]);
             response.setContentType("application/json; charset=utf-8");

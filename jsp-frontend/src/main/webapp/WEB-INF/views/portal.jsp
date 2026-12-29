@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#0f172a">
     <title>Hotel UiTM | Book2Me</title>
     <link rel="stylesheet" href="${contextPath}/assets/css/portal.css">
-    <script src="${contextPath}/assets/js/app.js" defer></script>
+    <script src="${contextPath}/assets/js/app.js?v=payment-6" defer></script>
   </head>
   <body class="bg-slate-50 text-slate-800">
     <div id="book2me-app" data-screen="landing" data-context-path="${contextPath}">

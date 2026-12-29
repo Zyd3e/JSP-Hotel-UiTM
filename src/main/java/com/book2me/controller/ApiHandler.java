@@ -20,6 +20,7 @@ import java.util.*;
 import java.util.regex.*;
 
 public final class ApiHandler implements HttpHandler {
+    public static final Object RESPONSE_SENT = new Object();
     private static final TypeReference<LinkedHashMap<String, Object>> MAP_TYPE =
             new TypeReference<LinkedHashMap<String, Object>>() {};
     final JsonStore db;
@@ -61,7 +62,7 @@ public final class ApiHandler implements HttpHandler {
             Object body = readBody(exchange);
             Map<String, Object> input = body instanceof Map ? cast(body) : new LinkedHashMap<>();
             Object result = route(exchange, path, input);
-            if (result == null) return;
+            if (result == null || result == RESPONSE_SENT) return;
             sendJson(exchange, (Integer) ((Object[]) result)[0], ((Object[]) result)[1]);
         } catch (HttpError e) {
             sendJson(exchange, e.status, JsonStore.map("error", e.getMessage()));
@@ -141,6 +142,7 @@ public final class ApiHandler implements HttpHandler {
                 "bookType", type, "rate", amount, "totalPrice", amount, "custID", cust,
                 "itemId", item, "itemName", itemName, "createdAt", LocalDateTime.now().toString());
         customerBookingsDA.add(b);
+        customerPaymentsDA.ensureInvoice(text(b, "bookID"));
         return created(JsonStore.map("message", "Booking completed successfully!", "booking", b));
     }
 
@@ -173,6 +175,8 @@ public final class ApiHandler implements HttpHandler {
         if (blank(status)) throw new HttpError(400, "Status is required");
         Map<String, Object> b = db.find("bookings", "bookID", id);
         if (b == null) throw new HttpError(404, "Booking not found");
+        if ("cancelled".equals(status) && "timeout".equals(text(in, "cancellationReason")))
+            return message("Booking timeout evaluated by the server");
         String end = text(b, "checkOutDate"); if (blank(end)) end = text(b, "bookDate");
         if ("cancelled".equals(status) && end.compareTo(LocalDate.now().toString()) < 0)
             throw new HttpError(400, "Cannot cancel a past booking");
@@ -229,16 +233,20 @@ public final class ApiHandler implements HttpHandler {
     }
 
     Object createPayment(Map<String, Object> in) {
-        String bookId = text(in, "bookID"), method = text(in, "paymentMethod");
-        if (blank(bookId) || blank(method)) throw new HttpError(400, "Booking ID and payment method are required");
-        CustomerPaymentsDA.PaymentCreation result = customerPaymentsDA.create(bookId, method);
+        String bookId = text(in, "bookID"), method = text(in, "paymentMethod"), receipt = text(in, "receipt");
+        if (blank(bookId)) throw new HttpError(400, "No booking selected. Open Pay Now from your booking.");
+        if (!"DuitNow QR".equals(method)) throw new HttpError(400, "Select the DuitNow QR payment method.");
+        if (receipt == null || receipt.length() > 4_200_000 ||
+                !(receipt.startsWith("data:image/png;base64,") || receipt.startsWith("data:image/jpeg;base64,")))
+            throw new HttpError(400, "Upload a PNG or JPEG receipt up to 3 MB");
+        CustomerPaymentsDA.PaymentCreation result = customerPaymentsDA.create(bookId, method, receipt);
         if (result.status() == CustomerPaymentsDA.PaymentCreation.Status.BOOKING_NOT_FOUND)
             throw new HttpError(404, "Booking not found");
         if (result.status() == CustomerPaymentsDA.PaymentCreation.Status.NOT_AWAITING_PAYMENT)
             throw new HttpError(409, "This booking is not awaiting payment");
         if (result.status() == CustomerPaymentsDA.PaymentCreation.Status.ALREADY_IN_PROGRESS)
             throw new HttpError(400, "A valid payment record is already in progress for this booking");
-        return created(JsonStore.map("message", "Payment completed and transaction auto-verified successfully!",
+        return created(JsonStore.map("message", "Receipt submitted for admin verification.",
                 "payment", result.payment().toMap()));
     }
 
@@ -269,11 +277,25 @@ public final class ApiHandler implements HttpHandler {
         if (p == null) throw new HttpError(404, "Payment record not found");
         if (Arrays.asList("refunded", "forfeited").contains(p.get("paymentStatus")))
             throw new HttpError(409, "A cancelled booking payment cannot be changed");
+        if (!"pending".equals(p.get("paymentStatus")))
+            throw new HttpError(409, "This payment has already been reviewed");
         Map<String, Object> b = db.find("bookings", "bookID", text(p, "bookID"));
-        if (b != null && "cancelled".equals(b.get("bookStatus")))
-            throw new HttpError(409, "A cancelled booking payment cannot be changed");
+        if (b == null) throw new HttpError(404, "Booking not found");
+        boolean cancelled = "cancelled".equals(b.get("bookStatus"));
+        if (cancelled && "verified".equals(status)) {
+            if (!"timeout".equals(b.get("cancellationReason")) || !"pending".equals(p.get("paymentStatus")))
+                throw new HttpError(409, "This cancelled booking cannot be restored");
+            String start = text(b, "bookDate"), end = text(b, "checkOutDate"), type = text(b, "bookType");
+            if (blank(end)) end = BookingDateRules.defaultEnd(start, "room".equals(type));
+            if (customerBookingsDA.conflicts(type, text(b, "itemId"), start, end))
+                throw new HttpError(409, "This timed-out booking overlaps another reservation. Reject the payment for manual follow-up.");
+        }
         p.put("paymentStatus", status); db.save("payments", p, "paymentID");
-        if (b != null) { b.put("bookStatus", "verified".equals(status) ? "verified" : "pending_payment"); db.save("bookings", b, "bookID"); }
+        if (!cancelled || "verified".equals(status)) {
+            b.put("bookStatus", "verified".equals(status) ? "verified" : "pending_payment");
+            b.put("cancellationReason", null);
+            db.save("bookings", b, "bookID");
+        }
         return message("Payment decision evaluated: " + status);
     }
 
@@ -508,11 +530,15 @@ public final class ApiHandler implements HttpHandler {
         }
         if (invoice == null && requested.startsWith("B"))
             for (Map<String, Object> i : db.all("invoices")) if (text(i, "bookID").equalsIgnoreCase(requested)) { invoice = i; break; }
+        if (invoice == null && requested.startsWith("B")) {
+            Map<String, Object> existingBooking = db.find("bookings", "bookID", requested);
+            if (existingBooking != null) invoice = JsonStore.map("invoiceID", "INV-" + requested, "bookID", requested);
+        }
         if (invoice == null) throw new HttpError(404, "Invoice not found");
         Map<String, Object> booking = db.find("bookings", "bookID", text(invoice, "bookID"));
         String item = booking == null ? null : text(booking, "itemName");
         String rate = booking == null ? null : "RM " + booking.get("rate");
-        byte[] pdf = simplePdf(Arrays.asList("Invoice: " + id, "Booking ID: " + invoice.get("bookID"),
+        byte[] pdf = simplePdf(Arrays.asList("Invoice: " + invoice.get("invoiceID"), "Booking ID: " + invoice.get("bookID"),
                 item == null ? null : "Item: " + item, rate == null ? null : "Rate: " + rate));
         Headers h = x.getResponseHeaders(); h.set("Content-Type", "application/pdf");
         String filename = id.replaceAll("[^A-Za-z0-9._-]", "_");
