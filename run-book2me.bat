@@ -4,8 +4,8 @@ title Book2Me launcher
 
 set "PROJECT_DIR=%~dp0"
 set "JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-21.0.7.6-hotspot"
-set "MAVEN_HOME=C:\Users\spark\AppData\Local\Temp\apache-maven-3.9.9"
-set "TOMCAT_HOME=%LOCALAPPDATA%\Programs\ApacheTomcat-10.1.62\apache-tomcat-10.1.62"
+set "MAVEN_HOME=C:\Tools\apache-maven-3.9.9"
+set "TOMCAT_HOME=C:\Tools\apache-tomcat-10.1.62"
 set "CATALINA_HOME=%TOMCAT_HOME%"
 set "MVN_CMD=%MAVEN_HOME%\bin\mvn.cmd"
 
